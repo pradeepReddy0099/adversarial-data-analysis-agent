@@ -1,12 +1,6 @@
 # Adversarial Data Analysis Agent ⚔️
 ### Automated Hypothesis Generation and Statistical Falsification in Tabular Data
 
-[![CI Pipeline](https://github.com/pradeepReddy0099/adversarial-data-analysis-agent/actions/workflows/run-pipeline.yml/badge.svg)](https://github.com/pradeepReddy0099/adversarial-data-analysis-agent/actions)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pradeepReddy0099/adversarial-data-analysis-agent/blob/main/notebooks/ADAA_Interactive_Demo.ipynb)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Course: CS 534 WPI](https://img.shields.io/badge/WPI-CS%20534-crimson.svg)](https://www.wpi.edu/)
-
 ---
 
 ## 📌 Executive Summary
