@@ -389,7 +389,7 @@ class LLMNarrator:
                 )
             return "Begg's funnel test detects whether effect sizes systematically diverge in small strata."
 
-        if (any(w in q_lower for w in ["breusch", "pagan"]) or "heteroscedastic" in q_lower) and "white" not in q_lower and "koenker" not in q_lower:
+        if (any(w in q_lower for w in ["breusch", "pagan"]) or "heteroscedastic" in q_lower) and "white" not in q_lower and "koenker" not in q_lower and "welch" not in q_lower:
             bp_items = []
             for f in findings:
                 stab = f.get("audit", {}).get("stability_audit", {})
@@ -4238,7 +4238,7 @@ class LLMNarrator:
                 )
             return "Scholz-Stephens K-sample Anderson-Darling test evaluates non-parametric distribution divergence across conditioning strata."
 
-        if any(w in q_lower for w in ["welch anova", "welch's anova", "welch heteroscedastic anova", "w_welch", "heteroscedastic anova"]):
+        if (any(w in q_lower for w in ["welch", "w_welch"]) and any(w in q_lower for w in ["anova", "heteroscedastic", "stratum"])) or any(w in q_lower for w in ["welch anova", "welch's anova", "welch heteroscedastic anova", "w_welch", "heteroscedastic anova"]):
             welch_items = []
             for f in findings:
                 simp = f.get("audit", {}).get("simpsons_audit", {})
