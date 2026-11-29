@@ -217,6 +217,14 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Pettitt-Anderson-Darling Heterogeneity: A²_AD = {simpsons.anderson_darling_stat_a2:.2f} (p = {simpsons.anderson_darling_p_value:.3e}) {'[DISTRIBUTIONAL STRATUM DIVERGENCE PROVEN]' if simpsons.is_anderson_darling_heterogeneous else '[HOMOGENEOUS STRATUM DISTRIBUTIONS]'}")
             if simpsons.box_m_p_value is not None:
                 rationale["key_evidence"].append(f"Box's M Variance Homogeneity: M_BOX = {simpsons.box_m_stat:.2f} (p = {simpsons.box_m_p_value:.3e}) {'[LIKELIHOOD-RATIO SCALE HETEROGENEITY PROVEN]' if simpsons.is_box_m_heterogeneous else '[HOMOGENEOUS STRATUM DISPERSION]'}")
+            if simpsons.bohning_p_value is not None:
+                rationale["key_evidence"].append(f"Böhning Profile Likelihood Score: T_BOH = {simpsons.bohning_stat_t:.2f} (p = {simpsons.bohning_p_value:.3e}) {'[UNOBSERVED MIXTURE STRATUM HETEROGENEITY PROVEN]' if simpsons.is_bohning_heterogeneous else '[HOMOGENEOUS STRATUM EFFECTS]'}")
+            if simpsons.obrien_transform_p is not None:
+                rationale["key_evidence"].append(f"O'Brien Generalized Transform Scale Test: F_OB = {simpsons.obrien_transform_f:.2f} (p = {simpsons.obrien_transform_p:.3e}) {'[ROBUST TRANSFORM SCALE HETEROGENEITY PROVEN]' if simpsons.is_obrien_transform_heterogeneous else '[HOMOGENEOUS TRANSFORM SCALE]'}")
+            if simpsons.scholz_stephens_p_value is not None:
+                rationale["key_evidence"].append(f"Scholz-Stephens Anderson-Darling Heterogeneity: A²_kN = {simpsons.scholz_stephens_stat_t:.2f} (p = {simpsons.scholz_stephens_p_value:.3e}) {'[DISTRIBUTIONAL STRATUM DIVERGENCE PROVEN]' if simpsons.is_scholz_stephens_heterogeneous else '[HOMOGENEOUS STRATUM DISTRIBUTIONS]'}")
+            if simpsons.welch_anova_p_value is not None:
+                rationale["key_evidence"].append(f"Welch Heteroscedastic ANOVA: W = {simpsons.welch_anova_f_stat:.2f} (p = {simpsons.welch_anova_p_value:.3e}) {'[HETEROSCEDASTIC STRATUM MEAN SHIFTS PROVEN]' if simpsons.is_welch_anova_heterogeneous else '[HOMOGENEOUS STRATUM MEANS]'}")
 
         elif confounder.is_confounded:
             verdict = "SPURIOUS_OR_CONFOUNDED"
@@ -386,6 +394,14 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Rosenbaum Caliper-Matched Sensitivity: Gamma_CAL = {confounder.rosenbaum_caliper_gamma_crit:.2f} (p_upper = {confounder.rosenbaum_caliper_p_upper:.3e}) {'[FRAGILE TO CALIPER-MATCHED HIDDEN BIAS]' if confounder.is_rosenbaum_caliper_fragile else '[ROBUST CALIPER-MATCHED DESIGN]'}")
             if confounder.hajek_ipw_discrepancy is not None:
                 rationale["key_evidence"].append(f"Hájek Normalized IPW Disparity: Delta_IPW = {confounder.hajek_ipw_discrepancy:.1%}, tau_IPW = {confounder.hajek_ipw_treatment_effect:.4f} {'[SEVERE INVERSE-PROBABILITY CONFOUNDING DISCREPANCY]' if confounder.is_hajek_ipw_fragile else '[BALANCED IPW CONCORDANCE]'}")
+            if confounder.rosenbaum_ttm_gamma_crit is not None:
+                rationale["key_evidence"].append(f"Rosenbaum Trimmed Matching Sensitivity: Gamma_TTM = {confounder.rosenbaum_ttm_gamma_crit:.2f} (p_upper = {confounder.rosenbaum_ttm_p_upper:.3e}) {'[FRAGILE TO TRIMMED MATCHING HIDDEN BIAS]' if confounder.is_rosenbaum_ttm_fragile else '[ROBUST TRIMMED MATCHING DESIGN]'}")
+            if confounder.hirano_imbens_ridder_discrepancy is not None:
+                rationale["key_evidence"].append(f"Hirano-Imbens-Ridder Spline IPW Disparity: Delta_HIR = {confounder.hirano_imbens_ridder_discrepancy:.1%}, tau_HIR = {confounder.hirano_imbens_ridder_tau:.4f} {'[SEVERE NON-LINEAR SPLINE CONFOUNDING DISCREPANCY]' if confounder.is_hirano_imbens_ridder_fragile else '[BALANCED SPLINE IPW CONCORDANCE]'}")
+            if confounder.rosenbaum_hl_gamma_crit is not None:
+                rationale["key_evidence"].append(f"Rosenbaum Hodges-Lehmann Sensitivity: Gamma_HL = {confounder.rosenbaum_hl_gamma_crit:.2f} (interval=[{confounder.rosenbaum_hl_tau_min:.4f}, {confounder.rosenbaum_hl_tau_max:.4f}]) {'[FRAGILE HODGES-LEHMANN SENSITIVITY BOUND]' if confounder.is_rosenbaum_hl_fragile else '[ROBUST HODGES-LEHMANN EFFECT BOUND]'}")
+            if confounder.hernan_robins_msm_disparity is not None:
+                rationale["key_evidence"].append(f"Hernán-Robins Stabilized MSM Disparity: Delta_MSM = {confounder.hernan_robins_msm_disparity:.1%}, tau_MSM = {confounder.hernan_robins_msm_effect:.4f} {'[SEVERE STABILIZED MARGINAL STRUCTURAL CONFOUNDING]' if confounder.is_hernan_robins_msm_fragile else '[BALANCED STABILIZED MSM CONCORDANCE]'}")
 
         elif not stability.is_stable:
             verdict = "SPURIOUS_OR_CONFOUNDED"
@@ -556,6 +572,14 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Bowman-Shenton Omnibus Normality: K²_BS = {stability.bowman_shenton_stat_k2:.3f} (p = {stability.bowman_shenton_p_value:.3e}) {'[NON-GAUSSIAN JOINT SKEWNESS-KURTOSIS DISTORTION]' if stability.is_bowman_shenton_non_normal else '[GAUSSIAN JOINT SKEW-KURTOSIS CONCORDANCE]'}")
             if stability.koenker_bassett_lad_discrepancy is not None:
                 rationale["key_evidence"].append(f"Koenker-Bassett LAD Estimator: Delta_LAD = {stability.koenker_bassett_lad_discrepancy:.1%} ({stability.koenker_bassett_lad_outlier_count} L1 outliers) {'[MEDIAN REGRESSION SLOPE DISTORTION]' if stability.is_koenker_bassett_lad_distorted else '[ROBUST L1 MEDIAN CONCORDANCE]'}")
+            if stability.stephenson_p_value is not None:
+                rationale["key_evidence"].append(f"Stephenson Polynomial-Rank Normality: S_Step = {stability.stephenson_stat_s:.3f} (p = {stability.stephenson_p_value:.3e}) {'[NON-GAUSSIAN RANK CURVATURE DISTORTION]' if stability.is_stephenson_non_normal else '[GAUSSIAN RANK-ORDER CONCORDANCE]'}")
+            if stability.rousseeuw_s_discrepancy is not None:
+                rationale["key_evidence"].append(f"Rousseeuw S-Estimator Robust Regression: Delta_S = {stability.rousseeuw_s_discrepancy:.1%} ({stability.rousseeuw_s_outlier_count} S-outliers) {'[HIGH-BREAKDOWN S-LEVERAGE DISTORTION]' if stability.is_rousseeuw_s_distorted else '[ROBUST S-ESTIMATOR CONCORDANCE]'}")
+            if stability.filliben_ppcc_p_value is not None:
+                rationale["key_evidence"].append(f"Filliben PPCC Normality: r_PPCC = {stability.filliben_ppcc_stat_r:.4f} (p = {stability.filliben_ppcc_p_value:.3e}) {'[NON-GAUSSIAN PROBABILITY PLOT DEVIATION]' if stability.is_filliben_ppcc_non_normal else '[GAUSSIAN PROBABILITY PLOT CONCORDANCE]'}")
+            if stability.rousseeuw_lms_discrepancy is not None:
+                rationale["key_evidence"].append(f"Rousseeuw LMS 50% Breakdown Estimator: Delta_LMS = {stability.rousseeuw_lms_discrepancy:.1%} ({stability.rousseeuw_lms_outlier_count} LMS outliers) {'[EXTREME LEVERAGE 50% BREAKDOWN DISTORTION]' if stability.is_rousseeuw_lms_distorted else '[ROBUST 50% BREAKDOWN CONCORDANCE]'}")
 
         elif audit.leakage_detected:
             verdict = "SPURIOUS_OR_CONFOUNDED"
@@ -943,6 +967,18 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Hirotsu Cumulative Chi-Squared: S*_HIR = {simpsons.hirotsu_stat_s:.2f} (p = {simpsons.hirotsu_p_value:.3e})")
             if simpsons.bartlett_kendall_p_value is not None:
                 rationale["key_evidence"].append(f"Bartlett-Kendall Log-Variance: T_BK = {simpsons.bartlett_kendall_stat_t:.2f} (p = {simpsons.bartlett_kendall_p_value:.3e})")
+            if simpsons.anderson_darling_p_value is not None:
+                rationale["key_evidence"].append(f"Pettitt Anderson-Darling: A²_AD = {simpsons.anderson_darling_stat_a2:.2f} (p = {simpsons.anderson_darling_p_value:.3e})")
+            if simpsons.box_m_p_value is not None:
+                rationale["key_evidence"].append(f"Box's M Variance Homogeneity: M_BOX = {simpsons.box_m_stat:.2f} (p = {simpsons.box_m_p_value:.3e})")
+            if simpsons.bohning_p_value is not None:
+                rationale["key_evidence"].append(f"Böhning Profile Likelihood Score: T_BOH = {simpsons.bohning_stat_t:.2f} (p = {simpsons.bohning_p_value:.3e})")
+            if simpsons.obrien_transform_p is not None:
+                rationale["key_evidence"].append(f"O'Brien Generalized Transform Scale: F_OB = {simpsons.obrien_transform_f:.2f} (p = {simpsons.obrien_transform_p:.3e})")
+            if simpsons.scholz_stephens_p_value is not None:
+                rationale["key_evidence"].append(f"Scholz-Stephens Anderson-Darling: A²_kN = {simpsons.scholz_stephens_stat_t:.2f} (p = {simpsons.scholz_stephens_p_value:.3e})")
+            if simpsons.welch_anova_p_value is not None:
+                rationale["key_evidence"].append(f"Welch Heteroscedastic ANOVA: W = {simpsons.welch_anova_f_stat:.2f} (p = {simpsons.welch_anova_p_value:.3e})")
             if confounder.rosenbaum_cm_gamma_crit is not None:
                 rationale["key_evidence"].append(f"Rosenbaum Cross-Match Sensitivity: Gamma_CM = {confounder.rosenbaum_cm_gamma_crit:.2f}")
             if confounder.athey_imbens_disparity is not None:
@@ -959,6 +995,14 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Rosenbaum Caliper-Matched Sensitivity: Gamma_CAL = {confounder.rosenbaum_caliper_gamma_crit:.2f}")
             if confounder.hajek_ipw_discrepancy is not None:
                 rationale["key_evidence"].append(f"Hájek Normalized IPW Disparity: Delta_IPW = {confounder.hajek_ipw_discrepancy:.1%}")
+            if confounder.rosenbaum_ttm_gamma_crit is not None:
+                rationale["key_evidence"].append(f"Rosenbaum Trimmed Matching Sensitivity: Gamma_TTM = {confounder.rosenbaum_ttm_gamma_crit:.2f}")
+            if confounder.hirano_imbens_ridder_discrepancy is not None:
+                rationale["key_evidence"].append(f"Hirano-Imbens-Ridder Spline IPW Disparity: Delta_HIR = {confounder.hirano_imbens_ridder_discrepancy:.1%}")
+            if confounder.rosenbaum_hl_gamma_crit is not None:
+                rationale["key_evidence"].append(f"Rosenbaum Hodges-Lehmann Sensitivity: Gamma_HL = {confounder.rosenbaum_hl_gamma_crit:.2f}")
+            if confounder.hernan_robins_msm_disparity is not None:
+                rationale["key_evidence"].append(f"Hernán-Robins Stabilized MSM Disparity: Delta_MSM = {confounder.hernan_robins_msm_disparity:.1%}")
             if stability.spiegelhalter_p_value is not None:
                 rationale["key_evidence"].append(f"Spiegelhalter Normality: N_SP = {stability.spiegelhalter_stat_n:.3f} (p = {stability.spiegelhalter_p_value:.3e})")
             if stability.hampel_slope_discrepancy is not None:
@@ -975,6 +1019,14 @@ class RefereeAgent:
                 rationale["key_evidence"].append(f"Bowman-Shenton Normality: K²_BS = {stability.bowman_shenton_stat_k2:.3f} (p = {stability.bowman_shenton_p_value:.3e})")
             if stability.koenker_bassett_lad_discrepancy is not None:
                 rationale["key_evidence"].append(f"Koenker-Bassett LAD Discrepancy: Delta_LAD = {stability.koenker_bassett_lad_discrepancy:.1%}")
+            if stability.stephenson_p_value is not None:
+                rationale["key_evidence"].append(f"Stephenson Polynomial-Rank Normality: S_Step = {stability.stephenson_stat_s:.3f} (p = {stability.stephenson_p_value:.3e})")
+            if stability.rousseeuw_s_discrepancy is not None:
+                rationale["key_evidence"].append(f"Rousseeuw S-Estimator Discrepancy: Delta_S = {stability.rousseeuw_s_discrepancy:.1%}")
+            if stability.filliben_ppcc_p_value is not None:
+                rationale["key_evidence"].append(f"Filliben PPCC Normality: r_PPCC = {stability.filliben_ppcc_stat_r:.4f} (p = {stability.filliben_ppcc_p_value:.3e})")
+            if stability.rousseeuw_lms_discrepancy is not None:
+                rationale["key_evidence"].append(f"Rousseeuw LMS 50% Breakdown Discrepancy: Delta_LMS = {stability.rousseeuw_lms_discrepancy:.1%}")
 
         return AdjudicatedFinding(
             finding_id=f"FINDING_{claim.claim_id}",

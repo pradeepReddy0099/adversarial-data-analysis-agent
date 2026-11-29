@@ -214,6 +214,16 @@ def test_berkeley_admissions_falsification():
     assert audit.simpsons_audit.anderson_darling_p_value is not None
     assert audit.simpsons_audit.box_m_stat is not None
     assert audit.simpsons_audit.box_m_p_value is not None
+    # Verify Böhning score test and O'Brien transform scale test
+    assert audit.simpsons_audit.bohning_stat_t is not None
+    assert audit.simpsons_audit.bohning_p_value is not None
+    assert audit.simpsons_audit.obrien_transform_f is not None
+    assert audit.simpsons_audit.obrien_transform_p is not None
+    # Verify Scholz-Stephens Anderson-Darling and Welch heteroscedastic ANOVA test
+    assert audit.simpsons_audit.scholz_stephens_stat_t is not None
+    assert audit.simpsons_audit.scholz_stephens_p_value is not None
+    assert audit.simpsons_audit.welch_anova_f_stat is not None
+    assert audit.simpsons_audit.welch_anova_p_value is not None
 
     finding = referee.adjudicate(gender_claim, audit)
     assert finding.verdict == "SIMPSONS_PARADOX_ALERT"
@@ -448,6 +458,16 @@ def test_confounder_variance_loss_and_leakage():
         assert audit_coffee.confounder_audit.rosenbaum_caliper_gamma_crit >= 1.0
         assert audit_coffee.confounder_audit.hajek_ipw_discrepancy is not None
         assert audit_coffee.confounder_audit.hajek_ipw_discrepancy >= 0.0
+        # Check Rosenbaum trimmed matching sensitivity and Hirano-Imbens-Ridder spline IPW
+        assert audit_coffee.confounder_audit.rosenbaum_ttm_gamma_crit is not None
+        assert audit_coffee.confounder_audit.rosenbaum_ttm_gamma_crit >= 1.0
+        assert audit_coffee.confounder_audit.hirano_imbens_ridder_discrepancy is not None
+        assert audit_coffee.confounder_audit.hirano_imbens_ridder_discrepancy >= 0.0
+        # Check Rosenbaum Hodges-Lehmann sensitivity and Hernán-Robins stabilized MSM disparity
+        assert audit_coffee.confounder_audit.rosenbaum_hl_gamma_crit is not None
+        assert audit_coffee.confounder_audit.rosenbaum_hl_gamma_crit >= 1.0
+        assert audit_coffee.confounder_audit.hernan_robins_msm_disparity is not None
+        assert audit_coffee.confounder_audit.hernan_robins_msm_disparity >= 0.0
 
 def test_vectorized_bootstrap_speed_and_stability():
     df = pd.read_csv(DATA_DIR / "income_confounder_benchmark.csv")
@@ -666,6 +686,20 @@ def test_vectorized_bootstrap_speed_and_stability():
     assert audit.stability_audit.koenker_bassett_lad_discrepancy is not None
     assert audit.stability_audit.koenker_bassett_lad_discrepancy >= 0.0
     assert audit.stability_audit.koenker_bassett_lad_outlier_count >= 0
+    # Check Stephenson polynomial-rank normality and Rousseeuw S-estimator
+    assert audit.stability_audit.stephenson_stat_s is not None
+    assert audit.stability_audit.stephenson_p_value is not None
+    assert audit.stability_audit.rousseeuw_s_slope is not None
+    assert audit.stability_audit.rousseeuw_s_discrepancy is not None
+    assert audit.stability_audit.rousseeuw_s_discrepancy >= 0.0
+    assert audit.stability_audit.rousseeuw_s_outlier_count >= 0
+    # Check Filliben PPCC normality and Rousseeuw LMS 50% breakdown estimator
+    assert audit.stability_audit.filliben_ppcc_stat_r is not None
+    assert audit.stability_audit.filliben_ppcc_p_value is not None
+    assert audit.stability_audit.rousseeuw_lms_slope is not None
+    assert audit.stability_audit.rousseeuw_lms_discrepancy is not None
+    assert audit.stability_audit.rousseeuw_lms_discrepancy >= 0.0
+    assert audit.stability_audit.rousseeuw_lms_outlier_count >= 0
 
 
 def test_llm_narrator_risk_score_and_copilot():
@@ -1335,6 +1369,42 @@ def test_llm_narrator_risk_score_and_copilot():
 
     ans_lad = narrator.answer_query("Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator", findings)
     assert "Koenker" in ans_lad or "Bassett" in ans_lad or "LAD" in ans_lad or "Median" in ans_lad or "Estimator" in ans_lad
+
+    ans_boh = narrator.answer_query("Explain Bohning profile likelihood score test", findings)
+    assert "Böhning" in ans_boh or "Bohning" in ans_boh or "Profile" in ans_boh or "Heterogeneity" in ans_boh
+
+    ans_ob = narrator.answer_query("Explain OBrien generalized transform scale test", findings)
+    assert "O'Brien" in ans_ob or "OBrien" in ans_ob or "Transform" in ans_ob or "Scale" in ans_ob
+
+    ans_ttm = narrator.answer_query("Explain Paul Rosenbaum two-tiered trimmed matching sensitivity bound", findings)
+    assert "Rosenbaum" in ans_ttm or "Trimmed" in ans_ttm or "Matching" in ans_ttm or "Sensitivity" in ans_ttm
+
+    ans_hir = narrator.answer_query("Explain Hirano Imbens Ridder spline IPW discrepancy", findings)
+    assert "Hirano" in ans_hir or "Imbens" in ans_hir or "Ridder" in ans_hir or "Spline" in ans_hir or "IPW" in ans_hir
+
+    ans_step = narrator.answer_query("Explain Stephenson polynomial rank residual normality test", findings)
+    assert "Stephenson" in ans_step or "Rank" in ans_step or "Normality" in ans_step or "Polynomial" in ans_step
+
+    ans_s = narrator.answer_query("Explain Peter Rousseeuw S-estimator robust regression slope discrepancy", findings)
+    assert "Rousseeuw" in ans_s or "S-Estimator" in ans_s or "Breakdown" in ans_s or "Leverage" in ans_s
+
+    ans_ss = narrator.answer_query("Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test", findings)
+    assert "Scholz" in ans_ss or "Stephens" in ans_ss or "Anderson" in ans_ss or "Heterogeneity" in ans_ss
+
+    ans_welch = narrator.answer_query("Explain Welch heteroscedastic multi-stratum ANOVA test", findings)
+    assert "Welch" in ans_welch or "ANOVA" in ans_welch or "Heteroscedastic" in ans_welch
+
+    ans_hl = narrator.answer_query("Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bounds", findings)
+    assert "Rosenbaum" in ans_hl or "Hodges" in ans_hl or "Lehmann" in ans_hl or "Sensitivity" in ans_hl
+
+    ans_msm = narrator.answer_query("Explain Hernan Robins stabilized marginal structural model MSM disparity", findings)
+    assert "Hernán" in ans_msm or "Hernan" in ans_msm or "Robins" in ans_msm or "MSM" in ans_msm or "Marginal" in ans_msm
+
+    ans_ppcc = narrator.answer_query("Explain Filliben PPCC probability plot correlation coefficient normality test", findings)
+    assert "Filliben" in ans_ppcc or "PPCC" in ans_ppcc or "Probability" in ans_ppcc or "Normality" in ans_ppcc
+
+    ans_lms = narrator.answer_query("Explain Peter Rousseeuw Least Median of Squares LMS 50 percent breakdown estimator", findings)
+    assert "Rousseeuw" in ans_lms or "LMS" in ans_lms or "Median" in ans_lms or "Breakdown" in ans_lms
 
 
 def test_end_to_end_pipeline(tmp_path):

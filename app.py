@@ -390,6 +390,18 @@ with col_right:
                         if simpsons.get("box_m_p_value") is not None:
                             bm_flag = " ⚠️ Likelihood-Ratio Scale Heterogeneity (p < 0.05)" if simpsons.get("is_box_m_heterogeneous") else " (Homogeneous Stratum Variances)"
                             st.markdown(f"**Box's M Variance Homogeneity:** M_BOX = `{simpsons.get('box_m_stat', 0.0):.2f}` (p = `{simpsons.get('box_m_p_value', 0.0):.3e}`){bm_flag}")
+                        if simpsons.get("bohning_p_value") is not None:
+                            boh_flag = " ⚠️ Unobserved Mixture Stratum Heterogeneity (p < 0.05)" if simpsons.get("is_bohning_heterogeneous") else " (Homogeneous Stratum Effects)"
+                            st.markdown(f"**Böhning Profile Likelihood Score:** T_BOH = `{simpsons.get('bohning_stat_t', 0.0):.2f}` (p = `{simpsons.get('bohning_p_value', 0.0):.3e}`){boh_flag}")
+                        if simpsons.get("obrien_transform_p") is not None:
+                            ob_flag = " ⚠️ Robust Transform Scale Heterogeneity (p < 0.05)" if simpsons.get("is_obrien_transform_heterogeneous") else " (Homogeneous Transform Scale)"
+                            st.markdown(f"**O'Brien Generalized Transform Scale Test:** F_OB = `{simpsons.get('obrien_transform_f', 0.0):.2f}` (p = `{simpsons.get('obrien_transform_p', 0.0):.3e}`){ob_flag}")
+                        if simpsons.get("scholz_stephens_p_value") is not None:
+                            ss_flag = " ⚠️ Distributional Stratum Divergence (p < 0.05)" if simpsons.get("is_scholz_stephens_heterogeneous") else " (Homogeneous Stratum Distributions)"
+                            st.markdown(f"**Scholz-Stephens Anderson-Darling Heterogeneity:** A²_kN = `{simpsons.get('scholz_stephens_stat_t', 0.0):.2f}` (p = `{simpsons.get('scholz_stephens_p_value', 0.0):.3e}`){ss_flag}")
+                        if simpsons.get("welch_anova_p_value") is not None:
+                            welch_flag = " ⚠️ Heteroscedastic Stratum Mean Shifts (p < 0.05)" if simpsons.get("is_welch_anova_heterogeneous") else " (Homogeneous Stratum Means)"
+                            st.markdown(f"**Welch Heteroscedastic ANOVA:** W = `{simpsons.get('welch_anova_f_stat', 0.0):.2f}` (p = `{simpsons.get('welch_anova_p_value', 0.0):.3e}`){welch_flag}")
 
                         conf_aud = audit.get("confounder_audit", {})
                         if conf_aud.get("e_value") is not None:
@@ -568,6 +580,19 @@ with col_right:
                         if conf_aud.get("hajek_ipw_discrepancy") is not None:
                             hajek_flag = f" ⚠️ Severe IPW Discrepancy (Δ_IPW = {conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%})" if conf_aud.get("is_hajek_ipw_fragile") else " (Balanced IPW Concordance)"
                             st.markdown(f"**Hájek Normalized IPW Disparity:** Δ_IPW = `{conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%}` (τ_IPW = `{conf_aud.get('hajek_ipw_treatment_effect', 0.0):.4f}`){hajek_flag}")
+                        if conf_aud.get("rosenbaum_ttm_gamma_crit") is not None:
+                            ttm_flag = " ⚠️ Sensitive to Trimmed-Matching Hidden Bias (Γ_TTM < 1.25)" if conf_aud.get("is_rosenbaum_ttm_fragile") else " (Robust Trimmed-Matching Design Sensitivity, Γ_TTM ≥ 1.25)"
+                            st.markdown(f"**Rosenbaum Trimmed Matching Sensitivity:** Γ_TTM = `{conf_aud.get('rosenbaum_ttm_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_ttm_p_upper', 0.0):.3e}`){ttm_flag}")
+                        if conf_aud.get("hirano_imbens_ridder_discrepancy") is not None:
+                            hir_flag = f" ⚠️ Severe Spline IPW Disparity (Δ_HIR = {conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%})" if conf_aud.get("is_hirano_imbens_ridder_fragile") else " (Balanced Spline IPW Concordance)"
+                            st.markdown(f"**Hirano-Imbens-Ridder Spline IPW Disparity:** Δ_HIR = `{conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%}` (τ_HIR = `{conf_aud.get('hirano_imbens_ridder_tau', 0.0):.4f}`){hir_flag}")
+                        if conf_aud.get("rosenbaum_hl_gamma_crit") is not None:
+                            hl_flag = " ⚠️ Sensitive to Hodges-Lehmann Hidden Bias (Γ_HL < 1.25)" if conf_aud.get("is_rosenbaum_hl_fragile") else " (Robust Hodges-Lehmann Effect Bound, Γ_HL ≥ 1.25)"
+                            int_str = f"[{conf_aud.get('rosenbaum_hl_tau_min', 0.0):.4f}, {conf_aud.get('rosenbaum_hl_tau_max', 0.0):.4f}]"
+                            st.markdown(f"**Rosenbaum Hodges-Lehmann Sensitivity:** Γ_HL = `{conf_aud.get('rosenbaum_hl_gamma_crit', 0.0):.2f}` (interval = `{int_str}`){hl_flag}")
+                        if conf_aud.get("hernan_robins_msm_disparity") is not None:
+                            msm_flag = f" ⚠️ Severe Stabilized MSM Disparity (Δ_MSM = {conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%})" if conf_aud.get("is_hernan_robins_msm_fragile") else " (Balanced Stabilized MSM Concordance)"
+                            st.markdown(f"**Hernán-Robins Stabilized MSM Disparity:** Δ_MSM = `{conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%}` (τ_MSM = `{conf_aud.get('hernan_robins_msm_effect', 0.0):.4f}`){msm_flag}")
                         if conf_aud.get("frank_itcv") is not None:
                             itcv_flag = " ⚠️ ITCV Exceeded" if conf_aud.get("is_itcv_exceeded") else " (Below ITCV)"
                             st.markdown(f"**Frank's ITCV Threshold:** ITCV = `{conf_aud['frank_itcv']:.3f}` (Impact = `{conf_aud.get('frank_observed_impact', 0.0):.3f}`){itcv_flag}")
@@ -800,6 +825,24 @@ with col_right:
                         if stab_aud.get("koenker_bassett_lad_discrepancy") is not None:
                             lad_flag = f" ⚠️ L1 Median Slope Distortion ({stab_aud.get('koenker_bassett_lad_outlier_count', 0)} L1 outliers)" if stab_aud.get("is_koenker_bassett_lad_distorted") else " (Robust L1 Median Concordance)"
                             st.markdown(f"**Koenker-Bassett LAD Estimator:** Δ_LAD = `{stab_aud.get('koenker_bassett_lad_discrepancy', 0.0):.1%}` (β_LAD = `{stab_aud.get('koenker_bassett_lad_slope', 0.0):.4f}`){lad_flag}")
+                        if stab_aud.get("stephenson_p_value") is not None:
+                            step_flag = f" ⚠️ Rank-Order Non-Gaussian Departure (p = {stab_aud['stephenson_p_value']:.3e})" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
+                            st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud['stephenson_p_value']:.3e}`){step_flag}")
+                        if stab_aud.get("rousseeuw_s_discrepancy") is not None:
+                            s_flag = f" ⚠️ S-Estimator Outlier Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
+                            st.markdown(f"**Rousseeuw S-Estimator Robust Regression:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
+                        if stab_aud.get("stephenson_p_value") is not None:
+                            step_flag = " ⚠️ Rank-Order Non-Gaussianity (p < 0.05)" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
+                            st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud.get('stephenson_p_value', 0.0):.3e}`){step_flag}")
+                        if stab_aud.get("rousseeuw_s_discrepancy") is not None:
+                            s_flag = f" ⚠️ S-Estimator Leverage Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
+                            st.markdown(f"**Rousseeuw S-Estimator:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
+                        if stab_aud.get("filliben_ppcc_p_value") is not None:
+                            ppcc_flag = f" ⚠️ Probability Plot Non-Gaussianity (r_PPCC = {stab_aud['filliben_ppcc_stat_r']:.4f}, p = {stab_aud['filliben_ppcc_p_value']:.3e})" if stab_aud.get("is_filliben_ppcc_non_normal") else " (Gaussian Probability Plot Validated)"
+                            st.markdown(f"**Filliben PPCC Normality:** r_PPCC = `{stab_aud.get('filliben_ppcc_stat_r', 0.0):.4f}` (p = `{stab_aud['filliben_ppcc_p_value']:.3e}`){ppcc_flag}")
+                        if stab_aud.get("rousseeuw_lms_discrepancy") is not None:
+                            lms_flag = f" ⚠️ 50% Breakdown Leverage Distortion ({stab_aud.get('rousseeuw_lms_outlier_count', 0)} LMS outliers)" if stab_aud.get("is_rousseeuw_lms_distorted") else " (Robust 50% Breakdown Concordance)"
+                            st.markdown(f"**Rousseeuw LMS 50% Breakdown Estimator:** Δ_LMS = `{stab_aud.get('rousseeuw_lms_discrepancy', 0.0):.1%}` (β_LMS = `{stab_aud.get('rousseeuw_lms_slope', 0.0):.4f}`){lms_flag}")
 
                         if simpsons.get("confounder_column") and simpsons.get("breakdowns"):
                             st.markdown(f"**Subgroup Conditioning on `{simpsons['confounder_column']}`:**")
@@ -1402,6 +1445,40 @@ with col_right:
                     st.session_state["last_copilot_q"] = "Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator"
                     st.session_state["last_copilot_a"] = narrator.answer_query("Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator", findings, dataset_name=dataset_name)
 
+            sug_col91, sug_col92, sug_col93 = st.columns(3)
+            with sug_col91:
+                if st.button("📊 Böhning Profile Likelihood", key="sug_boh"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Bohning profile likelihood score test for unobserved strata heterogeneity"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bohning profile likelihood score test for unobserved strata heterogeneity", findings, dataset_name=dataset_name)
+            with sug_col92:
+                if st.button("🛡️ Rosenbaum Trimmed Match", key="sug_ttm"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound", findings, dataset_name=dataset_name)
+            with sug_col93:
+                if st.button("📐 Rousseeuw S-Estimator", key="sug_rs"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw S-estimator robust regression slope discrepancy"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw S-estimator robust regression slope discrepancy", findings, dataset_name=dataset_name)
+
+            sug_col94, sug_col95, sug_col96 = st.columns(3)
+            with sug_col94:
+                if st.button("📊 Scholz-Stephens AD", key="sug_ss"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test", findings, dataset_name=dataset_name)
+            with sug_col95:
+                if st.button("🛡️ Hodges-Lehmann Sensitivity", key="sug_hl"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound", findings, dataset_name=dataset_name)
+            with sug_col96:
+                if st.button("📐 Rousseeuw LMS Estimator", key="sug_lms"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator", findings, dataset_name=dataset_name)
+
             with st.form(key="copilot_form", clear_on_submit=False):
                 user_q = st.text_input(
                     "Enter your question:",
@@ -1707,14 +1784,38 @@ with col_right:
                     "Pettitt_Anderson_Darling_p": f"{simp.get('anderson_darling_p_value', 0.0):.3e}" if simp.get("anderson_darling_p_value") is not None else "N/A",
                     "Box_M_Stat": f"{simp.get('box_m_stat', 0.0):.2f}" if simp.get("box_m_stat") is not None else "N/A",
                     "Box_M_p": f"{simp.get('box_m_p_value', 0.0):.3e}" if simp.get("box_m_p_value") is not None else "N/A",
+                    "Bohning_Score_T": f"{simp.get('bohning_stat_t', 0.0):.2f}" if simp.get("bohning_stat_t") is not None else "N/A",
+                    "Bohning_p": f"{simp.get('bohning_p_value', 0.0):.3e}" if simp.get("bohning_p_value") is not None else "N/A",
+                    "OBrien_Transform_F": f"{simp.get('obrien_transform_f', 0.0):.2f}" if simp.get("obrien_transform_f") is not None else "N/A",
+                    "OBrien_Transform_p": f"{simp.get('obrien_transform_p', 0.0):.3e}" if simp.get("obrien_transform_p") is not None else "N/A",
                     "Rosenbaum_Caliper_Gamma": f"{conf.get('rosenbaum_caliper_gamma_crit', 0.0):.2f}" if conf.get("rosenbaum_caliper_gamma_crit") is not None else "N/A",
+                    "Rosenbaum_Trimmed_Gamma": f"{conf.get('rosenbaum_ttm_gamma_crit', 0.0):.2f}" if conf.get("rosenbaum_ttm_gamma_crit") is not None else "N/A",
                     "Hajek_IPW_Disparity": f"{conf.get('hajek_ipw_discrepancy', 0.0):.1%}" if conf.get("hajek_ipw_discrepancy") is not None else "N/A",
                     "Hajek_IPW_Effect": f"{conf.get('hajek_ipw_treatment_effect', 0.0):.4f}" if conf.get("hajek_ipw_treatment_effect") is not None else "N/A",
+                    "Hirano_Imbens_Ridder_Disparity": f"{conf.get('hirano_imbens_ridder_discrepancy', 0.0):.1%}" if conf.get("hirano_imbens_ridder_discrepancy") is not None else "N/A",
+                    "Hirano_Imbens_Ridder_Effect": f"{conf.get('hirano_imbens_ridder_tau', 0.0):.4f}" if conf.get("hirano_imbens_ridder_tau") is not None else "N/A",
                     "Bowman_Shenton_K2": f"{stab.get('bowman_shenton_stat_k2', 0.0):.3f}" if stab.get("bowman_shenton_stat_k2") is not None else "N/A",
                     "Bowman_Shenton_p": f"{stab.get('bowman_shenton_p_value', 0.0):.3e}" if stab.get("bowman_shenton_p_value") is not None else "N/A",
+                    "Stephenson_Normality_S": f"{stab.get('stephenson_stat_s', 0.0):.3f}" if stab.get("stephenson_stat_s") is not None else "N/A",
+                    "Stephenson_p": f"{stab.get('stephenson_p_value', 0.0):.3e}" if stab.get("stephenson_p_value") is not None else "N/A",
                     "Koenker_Bassett_LAD_Slope": f"{stab.get('koenker_bassett_lad_slope', 0.0):.4f}" if stab.get("koenker_bassett_lad_slope") is not None else "N/A",
                     "Koenker_Bassett_LAD_Discrepancy": f"{stab.get('koenker_bassett_lad_discrepancy', 0.0):.1%}" if stab.get("koenker_bassett_lad_discrepancy") is not None else "N/A",
                     "Koenker_Bassett_LAD_Outliers": f"{stab.get('koenker_bassett_lad_outlier_count', 0)}" if stab.get("koenker_bassett_lad_outlier_count") is not None else "N/A",
+                    "Rousseeuw_S_Slope": f"{stab.get('rousseeuw_s_slope', 0.0):.4f}" if stab.get("rousseeuw_s_slope") is not None else "N/A",
+                    "Rousseeuw_S_Discrepancy": f"{stab.get('rousseeuw_s_discrepancy', 0.0):.1%}" if stab.get("rousseeuw_s_discrepancy") is not None else "N/A",
+                    "Rousseeuw_S_Outliers": f"{stab.get('rousseeuw_s_outlier_count', 0)}" if stab.get("rousseeuw_s_outlier_count") is not None else "N/A",
+                    "Scholz_Stephens_A2": f"{simp.get('scholz_stephens_stat_t', 0.0):.2f}" if simp.get("scholz_stephens_stat_t") is not None else "N/A",
+                    "Scholz_Stephens_p": f"{simp.get('scholz_stephens_p_value', 0.0):.3e}" if simp.get("scholz_stephens_p_value") is not None else "N/A",
+                    "Welch_ANOVA_W": f"{simp.get('welch_anova_f_stat', 0.0):.2f}" if simp.get("welch_anova_f_stat") is not None else "N/A",
+                    "Welch_ANOVA_p": f"{simp.get('welch_anova_p_value', 0.0):.3e}" if simp.get("welch_anova_p_value") is not None else "N/A",
+                    "Rosenbaum_HL_Gamma": f"{conf.get('rosenbaum_hl_gamma_crit', 0.0):.2f}" if conf.get("rosenbaum_hl_gamma_crit") is not None else "N/A",
+                    "Hernan_Robins_MSM_Disparity": f"{conf.get('hernan_robins_msm_disparity', 0.0):.1%}" if conf.get("hernan_robins_msm_disparity") is not None else "N/A",
+                    "Hernan_Robins_MSM_Effect": f"{conf.get('hernan_robins_msm_effect', 0.0):.4f}" if conf.get("hernan_robins_msm_effect") is not None else "N/A",
+                    "Filliben_PPCC_r": f"{stab.get('filliben_ppcc_stat_r', 0.0):.4f}" if stab.get("filliben_ppcc_stat_r") is not None else "N/A",
+                    "Filliben_PPCC_p": f"{stab.get('filliben_ppcc_p_value', 0.0):.3e}" if stab.get("filliben_ppcc_p_value") is not None else "N/A",
+                    "Rousseeuw_LMS_Slope": f"{stab.get('rousseeuw_lms_slope', 0.0):.4f}" if stab.get("rousseeuw_lms_slope") is not None else "N/A",
+                    "Rousseeuw_LMS_Discrepancy": f"{stab.get('rousseeuw_lms_discrepancy', 0.0):.1%}" if stab.get("rousseeuw_lms_discrepancy") is not None else "N/A",
+                    "Rousseeuw_LMS_Outliers": f"{stab.get('rousseeuw_lms_outlier_count', 0)}" if stab.get("rousseeuw_lms_outlier_count") is not None else "N/A",
                     "Altonji_Elder_Taber_Ratio": f"{conf.get('aet_selection_ratio', 0.0):.2f}" if conf.get("aet_selection_ratio") is not None else "N/A",
                     "Akaike_Model_Weight": f"{conf.get('akaike_model_weight', 0.0):.3f}" if conf.get("akaike_model_weight") is not None else "N/A",
                     "Cohens_f2": f"{conf.get('cohens_f2', 0.0):.3f}" if conf.get("cohens_f2") is not None else "N/A",

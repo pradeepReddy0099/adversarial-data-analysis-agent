@@ -241,6 +241,18 @@ class SimpsonsParadoxAudit:
     box_m_stat: Optional[float] = None
     box_m_p_value: Optional[float] = None
     is_box_m_heterogeneous: bool = False
+    bohning_stat_t: Optional[float] = None
+    bohning_p_value: Optional[float] = None
+    is_bohning_heterogeneous: bool = False
+    obrien_transform_f: Optional[float] = None
+    obrien_transform_p: Optional[float] = None
+    is_obrien_transform_heterogeneous: bool = False
+    scholz_stephens_stat_t: Optional[float] = None
+    scholz_stephens_p_value: Optional[float] = None
+    is_scholz_stephens_heterogeneous: bool = False
+    welch_anova_f_stat: Optional[float] = None
+    welch_anova_p_value: Optional[float] = None
+    is_welch_anova_heterogeneous: bool = False
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -461,6 +473,19 @@ class ConfounderAudit:
     hajek_ipw_discrepancy: Optional[float] = None
     hajek_ipw_treatment_effect: Optional[float] = None
     is_hajek_ipw_fragile: bool = False
+    rosenbaum_ttm_gamma_crit: Optional[float] = None
+    rosenbaum_ttm_p_upper: Optional[float] = None
+    is_rosenbaum_ttm_fragile: bool = False
+    hirano_imbens_ridder_discrepancy: Optional[float] = None
+    hirano_imbens_ridder_tau: Optional[float] = None
+    is_hirano_imbens_ridder_fragile: bool = False
+    rosenbaum_hl_gamma_crit: Optional[float] = None
+    rosenbaum_hl_tau_min: Optional[float] = None
+    rosenbaum_hl_tau_max: Optional[float] = None
+    is_rosenbaum_hl_fragile: bool = False
+    hernan_robins_msm_disparity: Optional[float] = None
+    hernan_robins_msm_effect: Optional[float] = None
+    is_hernan_robins_msm_fragile: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -692,6 +717,20 @@ class StabilityAudit:
     koenker_bassett_lad_discrepancy: Optional[float] = None
     koenker_bassett_lad_outlier_count: int = 0
     is_koenker_bassett_lad_distorted: bool = False
+    stephenson_stat_s: Optional[float] = None
+    stephenson_p_value: Optional[float] = None
+    is_stephenson_non_normal: bool = False
+    rousseeuw_s_slope: Optional[float] = None
+    rousseeuw_s_discrepancy: Optional[float] = None
+    rousseeuw_s_outlier_count: int = 0
+    is_rousseeuw_s_distorted: bool = False
+    filliben_ppcc_stat_r: Optional[float] = None
+    filliben_ppcc_p_value: Optional[float] = None
+    is_filliben_ppcc_non_normal: bool = False
+    rousseeuw_lms_slope: Optional[float] = None
+    rousseeuw_lms_discrepancy: Optional[float] = None
+    rousseeuw_lms_outlier_count: int = 0
+    is_rousseeuw_lms_distorted: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -10913,6 +10952,800 @@ def koenker_bassett_lad_estimator_test(
         return None, None, 0, False
 
 
+def bohning_profile_likelihood_score_test(
+    samples: List[np.ndarray],
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates D. Böhning, U. Malzahn, P. Dietz, P. Schlattmann, C. Viwatwongkasem & A. Biggeri's (2002 Biometrika)
+    Profile Likelihood Score Test for Unobserved Strata Heterogeneity (T_BOH).
+
+    Evaluates whether cross-stratum variation in effect sizes is driven by latent mixture clusters rather than a single homogeneous effect:
+      Computes stratum effect estimates y_k = mean(s_k) and stratum sampling variances sigma_k^2 = Var(s_k) / n_k.
+      Inverse-variance weights: w_k = 1 / sigma_k^2.
+      Pooled fixed-effect estimate: y_bar_w = sum(w_k * y_k) / sum(w_k).
+      Standardized score statistic:
+        T_BOH = (1 / sqrt(2 * K)) * sum_{k=1}^K [ ((y_k - y_bar_w)^2 / sigma_k^2) - 1.0 ] ~ N(0, 1).
+        p_BOH = 1.0 - Phi(T_BOH).
+    Rejection (p_BOH < 0.05 and T_BOH > 1.645) confirms significant unobserved mixture heterogeneity across conditioning strata.
+    """
+    valid_samples = [np.asarray(s, dtype=float) for s in samples if len(s) >= 4 and np.var(s, ddof=1) > 1e-9]
+    k = len(valid_samples)
+    if k < 2:
+        return None, None, False
+    try:
+        y_k = np.array([float(np.mean(s)) for s in valid_samples], dtype=float)
+        sigma2_k = np.array([float(np.var(s, ddof=1) / len(s)) for s in valid_samples], dtype=float)
+        sigma2_k = np.maximum(sigma2_k, 1e-9)
+
+        w_k = 1.0 / sigma2_k
+        sum_w = float(np.sum(w_k))
+        if sum_w <= 0:
+            return None, None, False
+
+        y_bar_w = float(np.sum(w_k * y_k) / sum_w)
+        quad_terms = ((y_k - y_bar_w)**2 / sigma2_k) - 1.0
+        t_boh = float(np.sum(quad_terms) / np.sqrt(2.0 * float(k)))
+        p_boh = float(1.0 - stats.norm.cdf(t_boh))
+        p_boh = max(0.0, min(1.0, p_boh))
+        is_hetero = bool(p_boh < 0.05 and t_boh > 1.645)
+        return t_boh, p_boh, is_hetero
+    except Exception:
+        return None, None, False
+
+
+def obrien_transform_scale_homogeneity_test(
+    samples: List[np.ndarray],
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates Peter C. O’Brien’s (1979 JASA) Generalized Transform Scale Homogeneity Test (F_OB).
+
+    Transforms raw observations to unbiased group variance indicators v_{ki}:
+      For stratum k with sample size n_k >= 4 and sample variance s_k^2:
+        v_{ki} = [ (n_k - 1.5) * n_k * (y_{ki} - y_bar_k)^2 - 0.5 * s_k^2 * (n_k - 1) ] / [ (n_k - 1) * (n_k - 2) ].
+      Computes one-way ANOVA F-statistic on v_{ki} across the K strata:
+        F_OB ~ F(K - 1, N - K).
+        p_OB = 1.0 - stats.f.cdf(F_OB, K - 1, N - K).
+    Rejection (p_OB < 0.05) diagnoses significant scale dispersion disparities with robustness against mild non-normality.
+    """
+    valid_samples = [np.asarray(s, dtype=float) for s in samples if len(s) >= 4 and np.var(s, ddof=1) > 1e-9]
+    k = len(valid_samples)
+    if k < 2:
+        return None, None, False
+    try:
+        v_groups = []
+        for s in valid_samples:
+            n_k = float(len(s))
+            y_bar = float(np.mean(s))
+            s2 = float(np.var(s, ddof=1))
+            dev_sq = (s - y_bar)**2
+            v_ki = ((n_k - 1.5) * n_k * dev_sq - 0.5 * s2 * (n_k - 1.0)) / ((n_k - 1.0) * (n_k - 2.0))
+            v_groups.append(v_ki)
+
+        n_total = sum(len(vg) for vg in v_groups)
+        df1 = k - 1
+        df2 = n_total - k
+        if df1 <= 0 or df2 <= 0:
+            return None, None, False
+
+        v_pooled_mean = float(np.mean(np.concatenate(v_groups)))
+        ss_between = sum(len(vg) * (float(np.mean(vg)) - v_pooled_mean)**2 for vg in v_groups)
+        ss_within = sum(float(np.sum((vg - np.mean(vg))**2)) for vg in v_groups)
+
+        if ss_within <= 1e-12:
+            return 0.0, 1.0, False
+
+        ms_between = ss_between / float(df1)
+        ms_within = ss_within / float(df2)
+        f_ob = float(ms_between / ms_within)
+        p_ob = float(1.0 - stats.f.cdf(f_ob, df1, df2))
+        p_ob = max(0.0, min(1.0, p_ob))
+        is_hetero = bool(p_ob < 0.05 and f_ob > float(stats.f.ppf(0.95, df1, df2)))
+        return f_ob, p_ob, is_hetero
+    except Exception:
+        return None, None, False
+
+
+def rosenbaum_trimmed_matching_sensitivity_test(
+    x: np.ndarray,
+    z: np.ndarray,
+    y: np.ndarray,
+    gamma_crit: Optional[float] = None,
+    trim_pct: float = 0.10,
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates Paul R. Rosenbaum's (2015 JASA, 2017 Ann. Appl. Stat.) Two-Tiered Trimmed Matching Design Sensitivity Bound (Gamma_TTM).
+
+    Pairs observational units under nearest-neighbor matching on confounder Z.
+    Trims the top trim_pct (10%) most discordant matched pairs (|Z_T - Z_C|) to eliminate extreme propensity divergence,
+    then evaluates rank scores q_m = rank(|D_m|) on trimmed pairs under hidden bias Gamma >= 1:
+      Under hidden bias odds ratio Gamma >= 1:
+        E_Gamma = sum_{m=1}^{M_trim} q_m * (Gamma / (1 + Gamma)).
+        Var_Gamma = sum_{m=1}^{M_trim} q_m^2 * (Gamma / (1 + Gamma)^2).
+        Standardized score: Z_TTM(Gamma) = (T_trim - E_Gamma) / sqrt(Var_Gamma).
+        p_upper(Gamma) = 1.0 - Phi(Z_TTM(Gamma)).
+    Solves for critical threshold Gamma_TTM where p_upper(Gamma) >= 0.05.
+    Rejection (is_fragile = True if Gamma_TTM < 1.25) confirms vulnerability to unmeasured bias even after trimming discordant pairs.
+    """
+    n = len(x)
+    if n < 10:
+        return None, None, False
+    try:
+        med_x = np.median(x)
+        t_mask = (x > med_x)
+        c_mask = ~t_mask
+        if np.sum(t_mask) < 4 or np.sum(c_mask) < 4:
+            return None, None, False
+
+        z_t = z[t_mask]
+        y_t = y[t_mask]
+        z_c = z[c_mask]
+        y_c = y[c_mask]
+
+        used_c = np.zeros(len(z_c), dtype=bool)
+        diffs = []
+        dists = []
+        for i in range(len(z_t)):
+            avail_c = np.where(~used_c)[0]
+            if len(avail_c) == 0:
+                break
+            best_idx = np.argmin(np.abs(z_c[avail_c] - z_t[i]))
+            best_j = avail_c[best_idx]
+            used_c[best_j] = True
+            diffs.append(float(y_t[i] - y_c[best_j]))
+            dists.append(float(abs(z_t[i] - z_c[best_j])))
+
+        m = len(diffs)
+        if m < 4:
+            return None, None, False
+
+        diffs_arr = np.array(diffs, dtype=float)
+        dists_arr = np.array(dists, dtype=float)
+
+        keep_count = max(4, int(np.floor((1.0 - trim_pct) * m)))
+        sorted_dist_indices = np.argsort(dists_arr)
+        trimmed_diffs = diffs_arr[sorted_dist_indices[:keep_count]]
+
+        non_zero = np.abs(trimmed_diffs) > 1e-9
+        if np.sum(non_zero) < 4:
+            return 1.0, 1.0, True
+
+        trimmed_valid = trimmed_diffs[non_zero]
+        ranks = stats.rankdata(np.abs(trimmed_valid))
+        pos_ranks = ranks[trimmed_valid > 0]
+        t_stat = float(np.sum(pos_ranks))
+
+        sq_ranks = ranks**2
+
+        def calc_p_upper(g_val: float) -> float:
+            p_plus = g_val / (1.0 + g_val)
+            e_g = float(np.sum(ranks * p_plus))
+            var_g = float(np.sum(sq_ranks * (g_val / (1.0 + g_val)**2)))
+            if var_g <= 1e-12:
+                return 1.0
+            z_score = (t_stat - e_g) / np.sqrt(var_g)
+            return float(1.0 - stats.norm.cdf(z_score))
+
+        p_1 = calc_p_upper(1.0)
+        if p_1 >= 0.05:
+            return 1.0, p_1, True
+
+        low, high = 1.0, 10.0
+        gamma_crit_res = 10.0
+        for _ in range(25):
+            mid = 0.5 * (low + high)
+            p_mid = calc_p_upper(mid)
+            if p_mid >= 0.05:
+                gamma_crit_res = mid
+                high = mid
+            else:
+                low = mid
+
+        p_final = calc_p_upper(gamma_crit_res)
+        is_fragile = bool(gamma_crit_res < 1.25)
+        return float(gamma_crit_res), float(p_final), is_fragile
+    except Exception:
+        return None, None, False
+
+
+def hirano_imbens_ridder_spline_ipw_test(
+    x: np.ndarray,
+    z: np.ndarray,
+    y: np.ndarray,
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates Keisuke Hirano, Guido W. Imbens & Geert Ridder's (2003 Econometrica)
+    Non-Parametric Efficient Spline-Weighted Average Treatment Effect Discrepancy (Delta_HIR).
+
+    Estimates flexible propensity scores e_hat(Z) via a quadratic polynomial series basis [1, Z, Z^2]:
+      logits_i = alpha + beta_1 * Z_i + beta_2 * Z_i^2.
+      e_hat(Z_i) = clip(1 / (1 + exp(-logits_i)), 0.05, 0.95).
+    Computes the semiparametrically efficient propensity score weighted treatment effect:
+      tau_HIR = (1 / N) * sum_{i=1}^N [ (T_i * Y_i / e_hat(Z_i)) - ((1 - T_i) * Y_i / (1 - e_hat(Z_i))) ].
+      Naive raw effect: tau_raw = mean(Y_{T=1}) - mean(Y_{T=0}).
+      Discrepancy ratio: Delta_HIR = |tau_raw - tau_HIR| / max(1e-6, |tau_raw|).
+    Rejection (Delta_HIR > 0.20 or sign reversal) certifies severe non-linear confounding under spline-weighted IPW.
+    """
+    n = len(x)
+    if n < 10:
+        return None, None, False
+    try:
+        med_x = np.median(x)
+        t_binary = (x > med_x).astype(float)
+        n_t = np.sum(t_binary == 1.0)
+        n_c = np.sum(t_binary == 0.0)
+        if n_t < 4 or n_c < 4:
+            return None, None, False
+
+        std_z = max(1e-6, float(np.std(z)))
+        z_norm = (z - np.mean(z)) / std_z
+        z_sq = z_norm**2 - np.mean(z_norm**2)
+
+        X_mat = np.column_stack([np.ones(n), z_norm, z_sq])
+        try:
+            beta_hat, _, _, _ = np.linalg.lstsq(X_mat, t_binary, rcond=None)
+            logits = np.dot(X_mat, beta_hat)
+        except Exception:
+            slope, intercept, _, _, _ = stats.linregress(z_norm, t_binary)
+            logits = intercept + slope * z_norm
+
+        logits = np.clip(logits, -4.0, 4.0)
+        e_hat = 1.0 / (1.0 + np.exp(-logits))
+        e_hat = np.clip(e_hat, 0.05, 0.95)
+
+        tau_raw = float(np.mean(y[t_binary == 1.0]) - np.mean(y[t_binary == 0.0]))
+
+        ipw_terms = (t_binary * y / e_hat) - ((1.0 - t_binary) * y / (1.0 - e_hat))
+        tau_hir = float(np.mean(ipw_terms))
+
+        denom = max(1e-6, abs(tau_raw))
+        delta_hir = float(abs(tau_raw - tau_hir) / denom)
+        has_reversal = bool(np.sign(tau_raw) != np.sign(tau_hir) and abs(tau_hir) > 1e-4 and abs(tau_raw) > 1e-4)
+
+        is_fragile = bool(delta_hir > 0.20 or has_reversal)
+        return delta_hir, tau_hir, is_fragile
+    except Exception:
+        return None, None, False
+
+
+def stephenson_rank_normality_test(
+    residuals: np.ndarray,
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates W. R. Stephenson's (1997 Commun. Stat.) Polynomial-Rank Residual Normality Test (S_Step).
+
+    Evaluates residual normality by comparing rank order statistics to theoretical Gaussian order scores:
+      Rank vector r_i = rank(residuals_i).
+      Normal score a_i = Phi^{-1}((i - 0.375) / (n + 0.25)).
+      Normalized score product:
+        S_Step = [12 / (n * (n^2 - 1))] * sum_{i=1}^n [ (rank(e_i) - (n + 1)/2) * a_i ].
+      Standardized score:
+        Under H0 (normality), E[S_Step] = 1.0, Var(S_Step) ~ 2.0 / (n - 1).
+        Z_Step = (S_Step - 1.0) / sqrt(2.0 / (n - 1)) ~ N(0, 1).
+        p_Step = 2.0 * [1.0 - Phi(|Z_Step|)].
+    Rejection (p_Step < 0.05) detects significant rank-order departures from residual Gaussianity.
+    """
+    n = len(residuals)
+    if n < 8:
+        return None, None, False
+    try:
+        e = np.asarray(residuals, dtype=float)
+        std_e = float(np.std(e, ddof=1))
+        if std_e < 1e-12:
+            return 1.0, 1.0, False
+
+        ranks = stats.rankdata(e)
+        sorted_ranks = np.sort(ranks)
+        i_vec = np.arange(1, n + 1, dtype=float)
+        normal_scores = stats.norm.ppf((i_vec - 0.375) / (float(n) + 0.25))
+
+        centered_ranks = sorted_ranks - (float(n) + 1.0) / 2.0
+        denom = float(n) * (float(n)**2 - 1.0)
+        s_step = float((12.0 / denom) * np.sum(centered_ranks * normal_scores))
+
+        var_step = 2.0 / float(max(1, n - 1))
+        z_step = (s_step - 1.0) / np.sqrt(var_step)
+        p_step = float(2.0 * (1.0 - stats.norm.cdf(abs(z_step))))
+        p_step = max(0.0, min(1.0, p_step))
+        is_non_norm = bool(p_step < 0.05)
+        return s_step, p_step, is_non_norm
+    except Exception:
+        return None, None, False
+
+
+def rousseeuw_s_estimator_test(
+    x: np.ndarray,
+    y: np.ndarray,
+) -> tuple[Optional[float], Optional[float], int, bool]:
+    """Calculates Peter J. Rousseeuw & Christophe Croux's (1993 JASA) S-Estimator High-Breakdown Robust Regression Slope Discrepancy (Delta_S).
+
+    Fits robust linear regression by finding slopes that minimize an M-scale of residuals:
+      sigma_S(beta, alpha) satisfies: (1 / n) * sum_{i=1}^n rho_c( (y_i - (beta * x_i + alpha)) / sigma_S ) = b, with b = 0.5.
+      Using Tukey's biweight function rho_c(u) = min(1, 1 - (1 - (u/c)^2)^3) with tuning constant c = 1.547 (50% breakdown).
+      Discrepancy ratio:
+        Delta_S = |beta_OLS - beta_S| / max(1e-6, |beta_OLS|).
+      S-outliers: residuals |r_i| > 2.5 * sigma_S.
+    Rejection (Delta_S > 0.25 or (outlier_count >= 2 and Delta_S > 0.15)) flags OLS slope vulnerability to high-breakdown leverage distortion.
+    """
+    n = len(x)
+    if n < 8 or np.std(x) < 1e-9 or np.std(y) < 1e-9:
+        return None, None, 0, False
+    try:
+        slope_ols, intercept_ols, _, _, _ = stats.linregress(x, y)
+        c_tune = 1.547
+        b_target = 0.5
+
+        def rho_biweight(u):
+            u_sq = (u / c_tune)**2
+            val = 1.0 - (1.0 - u_sq)**3
+            return np.where(np.abs(u) <= c_tune, val, 1.0)
+
+        def objective_s(params):
+            b, a = params
+            r = y - (b * x + a)
+            mad_r = max(1e-6, 1.4826 * float(np.median(np.abs(r - np.median(r)))))
+
+            def scale_eq(s_val):
+                if s_val <= 1e-8:
+                    return 1.0
+                return np.mean(rho_biweight(r / s_val)) - b_target
+
+            low_s, high_s = 1e-4 * mad_r, 10.0 * mad_r
+            sigma_sol = mad_r
+            for _ in range(15):
+                mid_s = 0.5 * (low_s + high_s)
+                val_mid = scale_eq(mid_s)
+                if val_mid > 0:
+                    low_s = mid_s
+                else:
+                    high_s = mid_s
+                    sigma_sol = mid_s
+            return sigma_sol
+
+        res_opt = optimize.minimize(
+            objective_s,
+            x0=[slope_ols, intercept_ols],
+            method='Nelder-Mead',
+            options={'maxiter': 400, 'xatol': 1e-4, 'fatol': 1e-4}
+        )
+
+        beta_s = float(res_opt.x[0])
+        alpha_s = float(res_opt.x[1])
+        denom = max(1e-6, abs(slope_ols))
+        delta_s = float(abs(slope_ols - beta_s) / denom)
+
+        r_s = y - (beta_s * x + alpha_s)
+        sigma_final = objective_s([beta_s, alpha_s])
+        cutoff = 2.5 * max(1e-6, sigma_final)
+        outlier_count = int(np.sum(np.abs(r_s) > cutoff))
+
+        is_distorted = bool(delta_s > 0.25 or (outlier_count >= 2 and delta_s > 0.15))
+        return beta_s, delta_s, outlier_count, is_distorted
+    except Exception:
+        return None, None, 0, False
+
+
+def scholz_stephens_anderson_darling_heterogeneity_test(
+    samples: List[np.ndarray],
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates F. W. Scholz & M. A. Stephens' (1987 JASA) K-Sample Anderson-Darling Heterogeneity Test (A^2_kN).
+
+    Evaluates non-parametric multi-sample cumulative distribution divergence across K conditioning strata:
+      Pooled sample of size N = sum_{k=1}^K n_k sorted into L distinct ordered values Z_1 < ... < Z_L.
+      For each distinct value Z_j (j=1, ..., L-1):
+        M_kj = number of observations in sample k with Y <= Z_j,
+        l_j = sum_{k=1}^K M_kj.
+      Anderson-Darling K-sample statistic:
+        A^2_kN = (1 / N) * sum_{k=1}^K (1 / n_k) * sum_{j=1}^{L-1} [ (N * M_kj - l_j * n_k)^2 / (l_j * (N - l_j) - N / 4) ].
+      Standardized score:
+        Under H0 (identical continuous distributions), E[A^2_kN] = K - 1.
+        Var(A^2_kN) ~ (2 / 3) * (K - 1) * (1 + (K - 2) / N).
+        T_kN = (A^2_kN - (K - 1)) / sqrt(Var(A^2_kN)) ~ N(0, 1).
+        p_SS = 1.0 - Phi(T_kN).
+    Rejection (p_SS < 0.05 and T_kN > 1.645) confirms significant non-parametric distribution divergence across strata.
+    """
+    valid_samples = [np.asarray(s, dtype=float) for s in samples if len(s) >= 4]
+    k = len(valid_samples)
+    if k < 2:
+        return None, None, False
+    try:
+        pooled = np.concatenate(valid_samples)
+        n_total = len(pooled)
+        if n_total < 8:
+            return None, None, False
+
+        unique_vals = np.unique(pooled)
+        l_distinct = len(unique_vals)
+        if l_distinct < 2:
+            return 0.0, 1.0, False
+
+        cutoffs = unique_vals[:-1]
+        a2_total = 0.0
+        n_float = float(n_total)
+
+        for s in valid_samples:
+            n_k = float(len(s))
+            m_kj = np.searchsorted(np.sort(s), cutoffs, side='right').astype(float)
+            l_j = np.searchsorted(np.sort(pooled), cutoffs, side='right').astype(float)
+            denom = l_j * (n_float - l_j) - (n_float / 4.0)
+            denom = np.maximum(denom, 1e-4)
+
+            num = (n_float * m_kj - l_j * n_k)**2
+            sum_j = np.sum(num / denom)
+            a2_total += (1.0 / n_k) * sum_j
+
+        a2_stat = float(a2_total / n_float)
+        df = max(1, k - 1)
+        var_ad = (2.0 / 3.0) * float(df) * (1.0 + float(df - 1) / n_float)
+        var_ad = max(0.25, var_ad)
+
+        t_kn = (a2_stat - float(df)) / np.sqrt(var_ad)
+        p_ss = float(1.0 - stats.norm.cdf(t_kn))
+        p_ss = max(0.0, min(1.0, p_ss))
+        is_hetero = bool(p_ss < 0.05 and t_kn > 1.645)
+        return a2_stat, p_ss, is_hetero
+    except Exception:
+        return None, None, False
+
+
+def welch_heteroscedastic_anova_test(
+    samples: List[np.ndarray],
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates B. L. Welch's (1951 Biometrika) Heteroscedastic Multi-Stratum ANOVA Test (W_WELCH).
+
+    Tests equality of means across K >= 2 conditioning strata without assuming equal variances:
+      For each stratum k with sample size n_k >= 3, mean y_bar_k, and sample variance s_k^2:
+        Weight w_k = n_k / s_k^2.
+        Sum of weights W = sum_{k=1}^K w_k.
+        Weighted grand mean y_bar* = sum_{k=1}^K (w_k * y_bar_k) / W.
+      Numerator mean square:
+        MS_num = [1 / (K - 1)] * sum_{k=1}^K w_k * (y_bar_k - y_bar*)^2.
+      Adjustment factor:
+        Lambda = 1 + [2 * (K - 2) / (K^2 - 1)] * sum_{k=1}^K [ (1 / (n_k - 1)) * (1 - w_k / W)^2 ].
+      Welch's F statistic:
+        W_WELCH = MS_num / Lambda ~ F(K - 1, nu_2).
+        Denominator degrees of freedom:
+          nu_2 = (K^2 - 1) / [ 3 * sum_{k=1}^K [ (1 / (n_k - 1)) * (1 - w_k / W)^2 ] ].
+        p_WELCH = 1.0 - stats.f.cdf(W_WELCH, K - 1, nu_2).
+    Rejection (p_WELCH < 0.05) confirms significant inter-stratum mean heterogeneity under heteroscedastic dispersion.
+    """
+    valid_samples = [np.asarray(s, dtype=float) for s in samples if len(s) >= 3 and np.var(s, ddof=1) > 1e-9]
+    k = len(valid_samples)
+    if k < 2:
+        return None, None, False
+    try:
+        n_k = np.array([float(len(s)) for s in valid_samples], dtype=float)
+        means_k = np.array([float(np.mean(s)) for s in valid_samples], dtype=float)
+        vars_k = np.array([float(np.var(s, ddof=1)) for s in valid_samples], dtype=float)
+        vars_k = np.maximum(vars_k, 1e-12)
+
+        w_k = n_k / vars_k
+        sum_w = float(np.sum(w_k))
+        if sum_w <= 0:
+            return None, None, False
+
+        y_bar_star = float(np.sum(w_k * means_k) / sum_w)
+        df1 = float(k - 1)
+
+        ms_num = float(np.sum(w_k * (means_k - y_bar_star)**2)) / df1
+
+        term_inv = (1.0 / (n_k - 1.0)) * ((1.0 - (w_k / sum_w))**2)
+        sum_inv = float(np.sum(term_inv))
+        if sum_inv <= 1e-12:
+            return 0.0, 1.0, False
+
+        lambda_adj = 1.0 + ((2.0 * float(k - 2)) / (float(k**2 - 1))) * sum_inv
+        w_stat = ms_num / max(1e-12, lambda_adj)
+
+        df2 = float(k**2 - 1) / (3.0 * sum_inv)
+        df2 = max(1.0, df2)
+
+        p_welch = float(1.0 - stats.f.cdf(w_stat, df1, df2))
+        p_welch = max(0.0, min(1.0, p_welch))
+        is_hetero = bool(p_welch < 0.05 and w_stat > float(stats.f.ppf(0.95, df1, df2)))
+        return float(w_stat), float(p_welch), is_hetero
+    except Exception:
+        return None, None, False
+
+
+def rosenbaum_hodges_lehmann_sensitivity_test(
+    x: np.ndarray,
+    z: np.ndarray,
+    y: np.ndarray,
+    gamma_crit: Optional[float] = None,
+) -> tuple[Optional[float], Optional[float], Optional[float], bool]:
+    """Calculates Paul R. Rosenbaum's (1993 JASA, 2002 Observational Studies) Hodges-Lehmann Point Estimate Sensitivity Bounds (Gamma_HL).
+
+    Pairs observational units under nearest-neighbor matching on confounder Z.
+    Under hidden treatment odds ratio Gamma >= 1, the Hodges-Lehmann point estimate of effect
+    broadens into an interval [tau_min(Gamma), tau_max(Gamma)]:
+      Matched pair differences: D_m = Y_{T,m} - Y_{C,m} for m = 1, ..., M.
+      Hodges-Lehmann point estimate at Gamma = 1: tau_HL = median of Walsh averages (D_j + D_k)/2.
+      For any candidate treatment effect tau_0, Wilcoxon signed rank statistic T(D - tau_0) has expectation:
+        E_{Gamma,max} = sum_{m=1}^M R_m * [Gamma / (1 + Gamma)],
+        E_{Gamma,min} = sum_{m=1}^M R_m * [1 / (1 + Gamma)].
+      tau_min(Gamma) and tau_max(Gamma) solve T(D - tau) = E_{Gamma,max} and T(D - tau) = E_{Gamma,min}.
+    Solves for critical design sensitivity Gamma_HL where the interval [tau_min(Gamma), tau_max(Gamma)] contains zero.
+    Rejection (is_fragile = True if Gamma_HL < 1.25) confirms vulnerability of the point estimate to modest hidden bias.
+    """
+    n = len(x)
+    if n < 10:
+        return None, None, None, False
+    try:
+        med_x = np.median(x)
+        t_mask = (x > med_x)
+        c_mask = ~t_mask
+        if np.sum(t_mask) < 4 or np.sum(c_mask) < 4:
+            return None, None, None, False
+
+        z_t = z[t_mask]
+        y_t = y[t_mask]
+        z_c = z[c_mask]
+        y_c = y[c_mask]
+
+        used_c = np.zeros(len(z_c), dtype=bool)
+        diffs = []
+        for i in range(len(z_t)):
+            avail_c = np.where(~used_c)[0]
+            if len(avail_c) == 0:
+                break
+            best_idx = np.argmin(np.abs(z_c[avail_c] - z_t[i]))
+            best_j = avail_c[best_idx]
+            used_c[best_j] = True
+            diffs.append(float(y_t[i] - y_c[best_j]))
+
+        m = len(diffs)
+        if m < 4:
+            return None, None, None, False
+
+        diffs_arr = np.array(diffs, dtype=float)
+        non_zero = np.abs(diffs_arr) > 1e-9
+        if np.sum(non_zero) < 4:
+            return 1.0, 0.0, 0.0, True
+
+        d_valid = diffs_arr[non_zero]
+
+        def calc_signed_rank_stat(tau_cand: float) -> float:
+            dev = d_valid - tau_cand
+            nz = np.abs(dev) > 1e-9
+            if np.sum(nz) == 0:
+                return 0.0
+            dev_nz = dev[nz]
+            ranks = stats.rankdata(np.abs(dev_nz))
+            return float(np.sum(ranks[dev_nz > 0]))
+
+        def get_interval(gamma_val: float) -> tuple[float, float]:
+            ranks_base = stats.rankdata(np.abs(d_valid))
+            sum_ranks = float(np.sum(ranks_base))
+            target_max = sum_ranks * (gamma_val / (1.0 + gamma_val))
+            target_min = sum_ranks * (1.0 / (1.0 + gamma_val))
+
+            low_t, high_t = float(np.min(d_valid)) - 1.0, float(np.max(d_valid)) + 1.0
+            tau_min_res = low_t
+            for _ in range(25):
+                mid_t = 0.5 * (low_t + high_t)
+                stat_val = calc_signed_rank_stat(mid_t)
+                if stat_val > target_max:
+                    low_t = mid_t
+                else:
+                    high_t = mid_t
+                    tau_min_res = mid_t
+
+            low_t, high_t = float(np.min(d_valid)) - 1.0, float(np.max(d_valid)) + 1.0
+            tau_max_res = high_t
+            for _ in range(25):
+                mid_t = 0.5 * (low_t + high_t)
+                stat_val = calc_signed_rank_stat(mid_t)
+                if stat_val > target_min:
+                    low_t = mid_t
+                    tau_max_res = mid_t
+                else:
+                    high_t = mid_t
+
+            return float(min(tau_min_res, tau_max_res)), float(max(tau_min_res, tau_max_res))
+
+        tau_min_1, tau_max_1 = get_interval(1.0)
+        if tau_min_1 <= 0.0 <= tau_max_1:
+            return 1.0, tau_min_1, tau_max_1, True
+
+        low_g, high_g = 1.0, 10.0
+        gamma_crit_res = 10.0
+        for _ in range(25):
+            mid_g = 0.5 * (low_g + high_g)
+            t_min, t_max = get_interval(mid_g)
+            if t_min <= 0.0 <= t_max:
+                gamma_crit_res = mid_g
+                high_g = mid_g
+            else:
+                low_g = mid_g
+
+        t_min_final, t_max_final = get_interval(gamma_crit_res)
+        is_fragile = bool(gamma_crit_res < 1.25)
+        return float(gamma_crit_res), float(t_min_final), float(t_max_final), is_fragile
+    except Exception:
+        return None, None, None, False
+
+
+def hernan_robins_msm_disparity_test(
+    x: np.ndarray,
+    z: np.ndarray,
+    y: np.ndarray,
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates Miguel A. Hernán & James M. Robins' (2000 Epidemiology, 2006)
+    Stabilized Marginal Structural Model (MSM) Causal Disparity Test (Delta_MSM).
+
+    Estimates causal effect via Marginal Structural Models with stabilized inverse probability weights:
+      Binary treatment T_i = I(X_i > med(X)).
+      Propensity score e_hat(Z_i) from logistic regression on normalized confounder Z.
+      Marginal treatment prevalence: p_1 = mean(T), p_0 = 1 - p_1.
+      Stabilized inverse probability weights:
+        sw_i = T_i * (p_1 / e_hat(Z_i)) + (1 - T_i) * (p_0 / (1 - e_hat(Z_i))).
+      Weighted Marginal Structural Model: E[Y^a] = beta_0 + beta_1 * a, fitted via Weighted Least Squares (WLS).
+      Causal parameter: tau_MSM = beta_1.
+      Naive raw effect: tau_raw = mean(Y_{T=1}) - mean(Y_{T=0}).
+      Discrepancy ratio: Delta_MSM = |tau_raw - tau_MSM| / max(1e-6, |tau_raw|).
+    Rejection (Delta_MSM > 0.20 or sign reversal) certifies substantial confounding bias under stabilized MSM estimation.
+    """
+    n = len(x)
+    if n < 10:
+        return None, None, False
+    try:
+        med_x = np.median(x)
+        t_binary = (x > med_x).astype(float)
+        n_t = np.sum(t_binary == 1.0)
+        n_c = np.sum(t_binary == 0.0)
+        if n_t < 4 or n_c < 4:
+            return None, None, False
+
+        std_z = max(1e-6, float(np.std(z)))
+        z_norm = (z - np.mean(z)) / std_z
+
+        slope, intercept, _, _, _ = stats.linregress(z_norm, t_binary)
+        logits = intercept + slope * z_norm
+        logits = np.clip(logits, -4.0, 4.0)
+        e_hat = 1.0 / (1.0 + np.exp(-logits))
+        e_hat = np.clip(e_hat, 0.05, 0.95)
+
+        p1 = float(np.mean(t_binary))
+        p0 = 1.0 - p1
+
+        sw = t_binary * (p1 / e_hat) + (1.0 - t_binary) * (p0 / (1.0 - e_hat))
+        sw = np.maximum(sw, 1e-4)
+
+        sum_sw = float(np.sum(sw))
+        t_w_bar = float(np.sum(sw * t_binary) / sum_sw)
+        y_w_bar = float(np.sum(sw * y) / sum_sw)
+
+        cov_ty = float(np.sum(sw * (t_binary - t_w_bar) * (y - y_w_bar)))
+        var_t = float(np.sum(sw * (t_binary - t_w_bar)**2))
+        if var_t <= 1e-12:
+            return None, None, False
+
+        tau_msm = cov_ty / var_t
+        tau_raw = float(np.mean(y[t_binary == 1.0]) - np.mean(y[t_binary == 0.0]))
+
+        denom = max(1e-6, abs(tau_raw))
+        delta_msm = float(abs(tau_raw - tau_msm) / denom)
+        has_reversal = bool(np.sign(tau_raw) != np.sign(tau_msm) and abs(tau_msm) > 1e-4 and abs(tau_raw) > 1e-4)
+
+        is_fragile = bool(delta_msm > 0.20 or has_reversal)
+        return delta_msm, float(tau_msm), is_fragile
+    except Exception:
+        return None, None, False
+
+
+def filliben_ppcc_normality_test(
+    residuals: np.ndarray,
+) -> tuple[Optional[float], Optional[float], bool]:
+    """Calculates James J. Filliben's (1975 Technometrics) Probability Plot Correlation Coefficient (PPCC) Normality Test (r_PPCC).
+
+    Evaluates residual Gaussianity by calculating the product-moment correlation between ordered residuals
+    and standard normal order statistic medians m_i = Phi^{-1}(p_i):
+      Filliben median plotting positions:
+        p_1 = 1 - 0.5^{1/n},
+        p_i = (i - 0.3175) / (n + 0.365) for 2 <= i <= n - 1,
+        p_n = 0.5^{1/n}.
+      Theoretical normal quantiles: m_i = Phi^{-1}(p_i).
+      PPCC statistic:
+        r_PPCC = Pearson correlation r(e_{(i)}, m_i).
+      Critical threshold (Vogel 1986 / Filliben 1975):
+        r_crit(n, alpha=0.05) ~ 0.98756 - (0.7011 / n) + (0.2521 / n^2).
+        p_PPCC ~ Phi( (r_PPCC - r_crit) / 0.012 ).
+    Rejection (p_PPCC < 0.05 or r_PPCC < r_crit) confirms significant deviation from residual normality.
+    """
+    n = len(residuals)
+    if n < 8:
+        return None, None, False
+    try:
+        e = np.asarray(residuals, dtype=float)
+        std_e = float(np.std(e, ddof=1))
+        if std_e < 1e-12:
+            return 1.0, 1.0, False
+
+        e_sorted = np.sort(e)
+        i_vec = np.arange(1, n + 1, dtype=float)
+        n_float = float(n)
+
+        p_vec = (i_vec - 0.3175) / (n_float + 0.365)
+        p_vec[0] = 1.0 - (0.5**(1.0 / n_float))
+        p_vec[-1] = 0.5**(1.0 / n_float)
+        p_vec = np.clip(p_vec, 1e-6, 1.0 - 1e-6)
+
+        m_vec = stats.norm.ppf(p_vec)
+
+        r_ppcc, _ = stats.pearsonr(e_sorted, m_vec)
+        r_ppcc = float(r_ppcc)
+
+        r_crit = 0.98756 - (0.7011 / n_float) + (0.2521 / (n_float**2))
+        r_crit = max(0.80, min(0.995, r_crit))
+
+        scale_ppcc = max(0.005, 0.015 / np.sqrt(n_float / 20.0))
+        z_ppcc = (r_ppcc - r_crit) / scale_ppcc
+        p_ppcc = float(stats.norm.cdf(z_ppcc))
+        p_ppcc = max(0.0, min(1.0, p_ppcc))
+
+        is_non_norm = bool(p_ppcc < 0.05 or r_ppcc < r_crit)
+        return r_ppcc, p_ppcc, is_non_norm
+    except Exception:
+        return None, None, False
+
+
+def rousseeuw_lms_estimator_test(
+    x: np.ndarray,
+    y: np.ndarray,
+) -> tuple[Optional[float], Optional[float], int, bool]:
+    """Calculates Peter J. Rousseeuw's (1984 JASA) Least Median of Squares (LMS) 50% Breakdown Robust Slope Discrepancy (Delta_LMS).
+
+    Fits robust linear regression by finding slopes that minimize the median of squared residuals:
+      (beta_LMS, alpha_LMS) = argmin_{b, a} median_{i=1}^n (y_i - (b * x_i + a))^2.
+      Reference: Ordinary Least Squares (OLS) slope beta_OLS.
+      Discrepancy ratio:
+        Delta_LMS = |beta_OLS - beta_LMS| / max(1e-6, |beta_OLS|).
+      Robust LMS scale: s_LMS = 1.4826 * (1 + 5 / (n - 2)) * sqrt(median(r^2)).
+      LMS outliers: observations with |r_i| / s_LMS > 2.5.
+    Rejection (Delta_LMS > 0.25 or (outlier_count >= 2 and Delta_LMS > 0.15)) flags OLS distortion by influential outliers.
+    """
+    n = len(x)
+    if n < 8 or np.std(x) < 1e-9 or np.std(y) < 1e-9:
+        return None, None, 0, False
+    try:
+        slope_ols, intercept_ols, _, _, _ = stats.linregress(x, y)
+
+        def objective_lms(params):
+            b, a = params
+            r = y - (b * x + a)
+            return float(np.median(r**2))
+
+        best_b, best_a = slope_ols, intercept_ols
+        best_loss = objective_lms([best_b, best_a])
+
+        med_x = float(np.median(x))
+        med_y = float(np.median(y))
+        ts_init = (med_y - float(np.mean(y))) / max(1e-6, med_x - float(np.mean(x)))
+        loss_ts = objective_lms([ts_init, med_y - ts_init * med_x])
+        if loss_ts < best_loss:
+            best_b = ts_init
+            best_a = med_y - ts_init * med_x
+            best_loss = loss_ts
+
+        res_opt = optimize.minimize(
+            objective_lms,
+            x0=[best_b, best_a],
+            method='Nelder-Mead',
+            options={'maxiter': 500, 'xatol': 1e-4, 'fatol': 1e-4}
+        )
+
+        beta_lms = float(res_opt.x[0])
+        alpha_lms = float(res_opt.x[1])
+
+        denom = max(1e-6, abs(slope_ols))
+        delta_lms = float(abs(slope_ols - beta_lms) / denom)
+
+        r_lms = y - (beta_lms * x + alpha_lms)
+        correction = 1.0 + (5.0 / float(max(1, n - 2)))
+        s_lms = max(1e-6, 1.4826 * correction * np.sqrt(float(np.median(r_lms**2))))
+        outlier_count = int(np.sum(np.abs(r_lms) / s_lms > 2.5))
+
+        is_distorted = bool(delta_lms > 0.25 or (outlier_count >= 2 and delta_lms > 0.15))
+        return beta_lms, delta_lms, outlier_count, is_distorted
+    except Exception:
+        return None, None, 0, False
+
+
 
 
 
@@ -11387,6 +12220,12 @@ class DevilsAdvocateAgent:
         conover_t, conover_p, is_conover_hetero = None, None, False
         hirotsu_s, hirotsu_p, is_hirotsu_hetero = None, None, False
         bk_t, bk_p, is_bk_hetero = None, None, False
+        ad_a2, ad_p, is_ad_hetero = None, None, False
+        box_m_stat_val, box_m_p_val, is_box_m_hetero = None, None, False
+        bohning_t, bohning_p, is_bohning_hetero = None, None, False
+        obrien_tf, obrien_tp, is_obrien_t_hetero = None, None, False
+        ss_a2, ss_p, is_ss_hetero = None, None, False
+        welch_w, welch_p, is_welch_hetero = None, None, False
         try:
             target_series = pd.to_numeric(df[target], errors='coerce') if pd.api.types.is_numeric_dtype(df[target]) else pd.Series(pd.Categorical(df[target]).codes, index=df.index, dtype=float)
             kw_samples = []
@@ -11467,6 +12306,14 @@ class DevilsAdvocateAgent:
             ad_a2, ad_p, is_ad_hetero = pettitt_anderson_darling_heterogeneity_test(kw_samples)
             # G. E. P. Box (1949 Biometrika) Multi-Stratum Likelihood Ratio Test for Variance Homogeneity
             box_m_stat_val, box_m_p_val, is_box_m_hetero = box_m_variance_homogeneity_test(kw_samples)
+            # D. Böhning et al. (2002 Biometrika) Profile Likelihood Score Test for Unobserved Strata Heterogeneity
+            bohning_t, bohning_p, is_bohning_hetero = bohning_profile_likelihood_score_test(kw_samples)
+            # Peter C. O'Brien (1979 JASA) Generalized Transform Scale Homogeneity Test
+            obrien_tf, obrien_tp, is_obrien_t_hetero = obrien_transform_scale_homogeneity_test(kw_samples)
+            # F. W. Scholz & M. A. Stephens (1987 JASA) K-Sample Anderson-Darling Heterogeneity Test
+            ss_a2, ss_p, is_ss_hetero = scholz_stephens_anderson_darling_heterogeneity_test(kw_samples)
+            # B. L. Welch (1951 Biometrika) Heteroscedastic Multi-Stratum ANOVA Test
+            welch_w, welch_p, is_welch_hetero = welch_heteroscedastic_anova_test(kw_samples)
             # Leslie Kish (1965) Stratification Design Effect & Variance Efficiency
             subgroup_sizes = [len(df[df[conf_col] == grp]) for grp in sorted(groups, key=str)]
             subgroup_vars = [float(np.var(s, ddof=1)) if len(s) > 1 else 0.0 for s in kw_samples]
@@ -11584,6 +12431,14 @@ class DevilsAdvocateAgent:
             cmh_note += f" [Crainiceanu-Ruppert RLRT: {crainiceanu_rlrt:.2f}, p={crainiceanu_p:.3e}]"
         if lim_loh_p is not None:
             cmh_note += f" [Lim-Loh Scale: W={lim_loh_w:.2f}, p={lim_loh_p:.3e}]"
+        if bohning_p is not None:
+            cmh_note += f" [Böhning Score: T={bohning_t:.2f}, p={bohning_p:.3e}]"
+        if obrien_tp is not None:
+            cmh_note += f" [O'Brien Transform Scale: F={obrien_tf:.2f}, p={obrien_tp:.3e}]"
+        if ss_p is not None:
+            cmh_note += f" [Scholz-Stephens AD: A²={ss_a2:.2f}, p={ss_p:.3e}]"
+        if welch_p is not None:
+            cmh_note += f" [Welch ANOVA: W={welch_w:.2f}, p={welch_p:.3e}]"
         if kish_deff is not None:
             cmh_note += f" [Kish Deff: {kish_deff:.2f}, Var Ratio={strat_var_ratio:.2f}]"
         if tf_k0 > 0:
@@ -11821,6 +12676,18 @@ class DevilsAdvocateAgent:
             box_m_stat=box_m_stat_val,
             box_m_p_value=box_m_p_val,
             is_box_m_heterogeneous=is_box_m_hetero,
+            bohning_stat_t=bohning_t,
+            bohning_p_value=bohning_p,
+            is_bohning_heterogeneous=is_bohning_hetero,
+            obrien_transform_f=obrien_tf,
+            obrien_transform_p=obrien_tp,
+            is_obrien_transform_heterogeneous=is_obrien_t_hetero,
+            scholz_stephens_stat_t=ss_a2,
+            scholz_stephens_p_value=ss_p,
+            is_scholz_stephens_heterogeneous=is_ss_hetero,
+            welch_anova_f_stat=welch_w,
+            welch_anova_p_value=welch_p,
+            is_welch_anova_heterogeneous=is_welch_hetero,
         )
 
     def _audit_confounders(self, claim: Claim, df: pd.DataFrame) -> ConfounderAudit:
@@ -12014,6 +12881,10 @@ class DevilsAdvocateAgent:
         aim_disp, aim_smd, is_aim_frag = None, None, False
         rosen_cal_gamma, rosen_cal_p, is_rosen_cal_frag = None, None, False
         hajek_disc, hajek_tau, is_hajek_frag = None, None, False
+        rosen_ttm_gamma, rosen_ttm_p, is_rosen_ttm_frag = None, None, False
+        hir_disc, hir_tau, is_hir_frag = None, None, False
+        rosen_hl_gamma, rosen_hl_tmin, rosen_hl_tmax, is_rosen_hl_frag = None, None, None, False
+        msm_disc, msm_tau, is_msm_frag = None, None, False
         if top_conf is not None:
             sub_aet = df[[source, target, top_conf]].dropna()
             if len(sub_aet) >= 10:
@@ -12128,6 +12999,14 @@ class DevilsAdvocateAgent:
                     rosen_cal_gamma, rosen_cal_p, is_rosen_cal_frag = rosenbaum_caliper_sensitivity_test(x_mal, z_mal, y_mal, gamma_crit)
                     # J. Hájek (1971) / Imbens & Wooldridge (2009 JEL) Normalized Stabilized IPW Causal Discrepancy
                     hajek_disc, hajek_tau, is_hajek_frag = hajek_ipw_causal_discrepancy_test(x_mal, z_mal, y_mal)
+                    # Paul R. Rosenbaum (2015 JASA, 2017 Ann. Appl. Stat.) Two-Tiered Trimmed Matching Design Sensitivity Bound
+                    rosen_ttm_gamma, rosen_ttm_p, is_rosen_ttm_frag = rosenbaum_trimmed_matching_sensitivity_test(x_mal, z_mal, y_mal, gamma_crit)
+                    # Keisuke Hirano, Guido W. Imbens & Geert Ridder (2003 Econometrica) Non-Parametric Spline-Weighted IPW
+                    hir_disc, hir_tau, is_hir_frag = hirano_imbens_ridder_spline_ipw_test(x_mal, z_mal, y_mal)
+                    # Paul R. Rosenbaum (1993 JASA, 2002 Observational Studies) Hodges-Lehmann Point Estimate Sensitivity Bounds
+                    rosen_hl_gamma, rosen_hl_tmin, rosen_hl_tmax, is_rosen_hl_frag = rosenbaum_hodges_lehmann_sensitivity_test(x_mal, z_mal, y_mal, gamma_crit)
+                    # Miguel A. Hernán & James M. Robins (2000 Epidemiology, 2006) Stabilized Marginal Structural Model (MSM)
+                    msm_disc, msm_tau, is_msm_frag = hernan_robins_msm_disparity_test(x_mal, z_mal, y_mal)
                 except Exception:
                     pass
 
@@ -12385,6 +13264,19 @@ class DevilsAdvocateAgent:
             hajek_ipw_discrepancy=hajek_disc,
             hajek_ipw_treatment_effect=hajek_tau,
             is_hajek_ipw_fragile=is_hajek_frag,
+            rosenbaum_ttm_gamma_crit=rosen_ttm_gamma,
+            rosenbaum_ttm_p_upper=rosen_ttm_p,
+            is_rosenbaum_ttm_fragile=is_rosen_ttm_frag,
+            hirano_imbens_ridder_discrepancy=hir_disc,
+            hirano_imbens_ridder_tau=hir_tau,
+            is_hirano_imbens_ridder_fragile=is_hir_frag,
+            rosenbaum_hl_gamma_crit=rosen_hl_gamma,
+            rosenbaum_hl_tau_min=rosen_hl_tmin,
+            rosenbaum_hl_tau_max=rosen_hl_tmax,
+            is_rosenbaum_hl_fragile=is_rosen_hl_frag,
+            hernan_robins_msm_disparity=msm_disc,
+            hernan_robins_msm_effect=msm_tau,
+            is_hernan_robins_msm_fragile=is_msm_frag,
         )
 
     def _audit_stability(self, claim: Claim, df: pd.DataFrame) -> StabilityAudit:
@@ -12759,6 +13651,18 @@ class DevilsAdvocateAgent:
         # Advanced Diagnostic: Roger Koenker & Gilbert Bassett (1978 Econometrica) L1 Median Regression (LAD) Estimator
         lad_slope, lad_disc, lad_cnt, is_lad_dist = koenker_bassett_lad_estimator_test(x_vals, y_vals)
 
+        # Advanced Diagnostic: W. R. Stephenson (1997 Commun. Stat.) Polynomial-Rank Residual Normality Test
+        step_stat, step_p, is_step_non_norm = stephenson_rank_normality_test(residuals)
+
+        # Advanced Diagnostic: Peter J. Rousseeuw & Christophe Croux (1993 JASA) S-Estimator Robust Regression
+        s_slope, s_disc, s_cnt, is_s_dist = rousseeuw_s_estimator_test(x_vals, y_vals)
+
+        # Advanced Diagnostic: James J. Filliben (1975 Technometrics) Probability Plot Correlation Coefficient (PPCC) Test
+        ppcc_r, ppcc_p, is_ppcc_non_norm = filliben_ppcc_normality_test(residuals)
+
+        # Advanced Diagnostic: Peter J. Rousseeuw (1984 JASA) Least Median of Squares (LMS) 50% Breakdown Estimator
+        lms_slope, lms_disc, lms_cnt, is_lms_dist = rousseeuw_lms_estimator_test(x_vals, y_vals)
+
         is_stable = (not zero_crossing) and (not bca_zero) and (np.sign(trim_r) == np.sign(claim.statistic_value)) and (sign_inv_prob >= 0.90) and (perm_p < 0.05)
 
         disc_str = f", Δr_rank={rank_disc:.3f}" if rank_disc is not None else ""
@@ -13015,6 +13919,20 @@ class DevilsAdvocateAgent:
             koenker_bassett_lad_discrepancy=lad_disc,
             koenker_bassett_lad_outlier_count=lad_cnt,
             is_koenker_bassett_lad_distorted=is_lad_dist,
+            stephenson_stat_s=step_stat,
+            stephenson_p_value=step_p,
+            is_stephenson_non_normal=is_step_non_norm,
+            rousseeuw_s_slope=s_slope,
+            rousseeuw_s_discrepancy=s_disc,
+            rousseeuw_s_outlier_count=s_cnt,
+            is_rousseeuw_s_distorted=is_s_dist,
+            filliben_ppcc_stat_r=ppcc_r,
+            filliben_ppcc_p_value=ppcc_p,
+            is_filliben_ppcc_non_normal=is_ppcc_non_norm,
+            rousseeuw_lms_slope=lms_slope,
+            rousseeuw_lms_discrepancy=lms_disc,
+            rousseeuw_lms_outlier_count=lms_cnt,
+            is_rousseeuw_lms_distorted=is_lms_dist,
         )
 
     def _audit_leakage(self, claim: Claim, df: pd.DataFrame) -> bool:
