@@ -108,6 +108,3 @@ adversarial-data-analysis-agent/
 
 ---
 
-## 📜 Citation & Academic Submission
-
-This project was developed for **CS 534: Introduction to Artificial Intelligence (Fall 2026)** at **Worcester Polytechnic Institute (WPI)** under **Dr. Dmitry Korkin**.
