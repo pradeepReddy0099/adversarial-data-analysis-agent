@@ -1215,45 +1215,72 @@ with col_right:
             
             if "SIMPSON" in v_badge:
                 conf = f_dag["audit"]["simpsons_audit"].get("confounder_column", "Confounder")
-                dot = f'''
-                digraph {{
-                    bgcolor="#121315";
-                    rankdir=LR;
-                    node [shape=box, style="filled", fillcolor="#16161a", color="#323337", fontcolor="#faf8f9", fontname="Helvetica"];
-                    "{conf}" [fillcolor="#3b1d22", color="#c8303a"];
-                    "{conf}" -> "{src}" [color="#c8303a", penwidth=2, label="skews"];
-                    "{conf}" -> "{tgt}" [color="#c8303a", penwidth=2, label="drives"];
-                    "{src}" -> "{tgt}" [color="#f59e0b", style=dashed, penwidth=2, label="reverses"];
-                }}
+                svg_dag = f'''
+                <div style="background:#121315;border:1px solid #222325;padding:16px;margin-bottom:10px;">
+                  <svg viewBox="0 0 640 190" style="width:100%;max-width:640px;height:auto;display:block;margin:0 auto;">
+                    <defs>
+                      <marker id="arr-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c8303a"/></marker>
+                      <marker id="arr-amb" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#f59e0b"/></marker>
+                    </defs>
+                    <rect x="235" y="14" width="170" height="42" fill="#2a1418" stroke="#c8303a" stroke-width="1.5"/>
+                    <text x="320" y="40" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle" font-weight="600">{conf} (Confounder)</text>
+                    <rect x="30" y="124" width="175" height="42" fill="#16161a" stroke="#323337" stroke-width="1.5"/>
+                    <text x="117" y="150" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{src}</text>
+                    <rect x="435" y="124" width="175" height="42" fill="#16161a" stroke="#323337" stroke-width="1.5"/>
+                    <text x="522" y="150" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{tgt}</text>
+                    <line x1="275" y1="56" x2="145" y2="122" stroke="#c8303a" stroke-width="2" marker-end="url(#arr-red)"/>
+                    <text x="190" y="84" fill="#e5e5e4" font-size="11" font-family="Host Grotesk, sans-serif">skews</text>
+                    <line x1="365" y1="56" x2="495" y2="122" stroke="#c8303a" stroke-width="2" marker-end="url(#arr-red)"/>
+                    <text x="445" y="84" fill="#e5e5e4" font-size="11" font-family="Host Grotesk, sans-serif">drives</text>
+                    <line x1="205" y1="145" x2="432" y2="145" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arr-amb)"/>
+                    <text x="320" y="137" fill="#f59e0b" font-size="11" font-family="Host Grotesk, sans-serif" text-anchor="middle">reverses within strata</text>
+                  </svg>
+                </div>
                 '''
-                st.graphviz_chart(dot)
+                st.markdown(svg_dag, unsafe_allow_html=True)
                 st.info(f"**Structural Causal Model:** Backdoor Path Open via `{conf}`. Conditioning $P(Y \\mid do(X)) \\ne P(Y \\mid X)$.")
             elif "CONFOUNDED" in v_badge:
                 conf = f_dag["audit"]["confounder_audit"].get("top_confounder", "Covariate")
                 att = f_dag["audit"]["confounder_audit"].get("attenuation_percentage", 0.0)
-                dot = f'''
-                digraph {{
-                    bgcolor="#121315";
-                    rankdir=LR;
-                    node [shape=box, style="filled", fillcolor="#16161a", color="#323337", fontcolor="#faf8f9", fontname="Helvetica"];
-                    "{conf}" [fillcolor="#3b1d22", color="#c8303a"];
-                    "{conf}" -> "{src}" [color="#c8303a", penwidth=2];
-                    "{conf}" -> "{tgt}" [color="#c8303a", penwidth=2];
-                    "{src}" -> "{tgt}" [color="#64748b", style=dotted, label="-{att:.1f}% collapse"];
-                }}
+                svg_dag = f'''
+                <div style="background:#121315;border:1px solid #222325;padding:16px;margin-bottom:10px;">
+                  <svg viewBox="0 0 640 190" style="width:100%;max-width:640px;height:auto;display:block;margin:0 auto;">
+                    <defs>
+                      <marker id="arr-red2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c8303a"/></marker>
+                      <marker id="arr-mut" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#64748b"/></marker>
+                    </defs>
+                    <rect x="235" y="14" width="170" height="42" fill="#2a1418" stroke="#c8303a" stroke-width="1.5"/>
+                    <text x="320" y="40" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle" font-weight="600">{conf} (Confounder)</text>
+                    <rect x="30" y="124" width="175" height="42" fill="#16161a" stroke="#323337" stroke-width="1.5"/>
+                    <text x="117" y="150" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{src}</text>
+                    <rect x="435" y="124" width="175" height="42" fill="#16161a" stroke="#323337" stroke-width="1.5"/>
+                    <text x="522" y="150" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{tgt}</text>
+                    <line x1="275" y1="56" x2="145" y2="122" stroke="#c8303a" stroke-width="2" marker-end="url(#arr-red2)"/>
+                    <line x1="365" y1="56" x2="495" y2="122" stroke="#c8303a" stroke-width="2" marker-end="url(#arr-red2)"/>
+                    <line x1="205" y1="145" x2="432" y2="145" stroke="#64748b" stroke-width="2" stroke-dasharray="3,4" marker-end="url(#arr-mut)"/>
+                    <text x="320" y="137" fill="#d6d6d5" font-size="11" font-family="Host Grotesk, sans-serif" text-anchor="middle">-{att:.1f}% collapse</text>
+                  </svg>
+                </div>
                 '''
-                st.graphviz_chart(dot)
+                st.markdown(svg_dag, unsafe_allow_html=True)
                 st.warning(f"**Structural Causal Model:** Association between `{src}` and `{tgt}` attenuates by {att:.1f}% when conditioning on `{conf}`.")
             else:
-                dot = f'''
-                digraph {{
-                    bgcolor="#121315";
-                    rankdir=LR;
-                    node [shape=box, style="filled", fillcolor="#16161a", color="#22c55e", fontcolor="#faf8f9", fontname="Helvetica"];
-                    "{src}" -> "{tgt}" [color="#22c55e", penwidth=2.5, label="verified"];
-                }}
+                svg_dag = f'''
+                <div style="background:#121315;border:1px solid #222325;padding:16px;margin-bottom:10px;">
+                  <svg viewBox="0 0 640 100" style="width:100%;max-width:640px;height:auto;display:block;margin:0 auto;">
+                    <defs>
+                      <marker id="arr-grn" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#22c55e"/></marker>
+                    </defs>
+                    <rect x="30" y="29" width="185" height="42" fill="#16161a" stroke="#22c55e" stroke-width="1.5"/>
+                    <text x="122" y="55" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{src}</text>
+                    <rect x="425" y="29" width="185" height="42" fill="#16161a" stroke="#22c55e" stroke-width="1.5"/>
+                    <text x="517" y="55" fill="#faf8f9" font-size="13" font-family="Host Grotesk, sans-serif" text-anchor="middle">{tgt}</text>
+                    <line x1="215" y1="50" x2="422" y2="50" stroke="#22c55e" stroke-width="2.5" marker-end="url(#arr-grn)"/>
+                    <text x="320" y="42" fill="#22c55e" font-size="11" font-family="Host Grotesk, sans-serif" text-anchor="middle">verified invariant</text>
+                  </svg>
+                </div>
                 '''
-                st.graphviz_chart(dot)
+                st.markdown(svg_dag, unsafe_allow_html=True)
                 st.success(f"**Structural Causal Model:** Verified invariant direct path `{src} \u2192 {tgt}` across tested covariates.")
 
         with tab_briefing:
