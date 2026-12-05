@@ -22,18 +22,155 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("⚔️ Adversarial Data Analysis Agent")
-st.caption("A Dialectical Neuro-Symbolic Multi-Agent System for Automated Hypothesis Generation and Statistical Falsification")
-
+# Editorial Dark Theme: #0a0a0c ground, #121315 raised surfaces, #c8303a subtle glow, Host Grotesk, 0px sharp corners
 st.markdown(
     """
-    Standard automated data agents suffer from **confirmation bias** and **sycophancy**, presenting surface-level 
-    correlations as causal truths. This system implements an adversarial dialectic:
-    * 🔍 **Explorer Agent:** Autonomously mines the dataset to propose candidate empirical hypotheses.
-    * ⚖️ **Devil's Advocate Agent:** Actively seeks to **falsify** claims (auditing for **Simpson's Paradox**, CMH odds ratio reversals, confounder collapse, and bootstrap stability).
-    * 🏆 **Referee Agent:** Adjudicates the debate with calibrated credibility badges.
-    * 🧠 **LLM Narrator & Copilot:** Synthesizes executive risk scorecards and answers user queries grounded in mathematical proofs.
-    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&display=swap');
+
+    :root {
+        --bg-ground: #0a0a0c;
+        --bg-surface: #121315;
+        --bg-action: #16161a;
+        --border-hairline: #222325;
+        --text-primary: #faf8f9;
+        --text-secondary: #e5e5e4;
+        --text-muted: #d6d6d5;
+        --brand-glow: #c8303a;
+    }
+
+    html, body, [class*="css"], .stApp {
+        font-family: 'Host Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        background-color: var(--bg-ground) !important;
+        color: var(--text-primary) !important;
+    }
+
+    /* Sharp 0px corners everywhere */
+    *, .stButton > button, .stTextInput input, .stSelectbox > div > div,
+    .stExpander, .stMetric, div[data-testid="stMetric"],
+    div[data-testid="stVerticalBlockBorderWrapper"], .stAlert, .stTabs [data-baseweb="tab"] {
+        border-radius: 0px !important;
+    }
+
+    /* Main container width & spacing */
+    .block-container {
+        max-width: 1376px !important;
+        padding-top: 2.5rem !important;
+        padding-bottom: 3rem !important;
+    }
+
+    /* Hero section with subtle #c8303a glow behind content */
+    .adaa-hero {
+        position: relative;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        padding: 2.25rem 2.5rem;
+        margin-bottom: 1.75rem;
+        box-shadow: 0 0 90px -24px rgba(200, 48, 58, 0.35);
+    }
+    .adaa-eyebrow {
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 0.6rem;
+        font-weight: 500;
+    }
+    .adaa-hero h1 {
+        font-size: clamp(2.1rem, 4vw, 3.4rem) !important;
+        font-weight: 500 !important;
+        line-height: 1.06 !important;
+        letter-spacing: -0.025em !important;
+        color: var(--text-primary) !important;
+        margin: 0 0 0.85rem 0 !important;
+    }
+    .adaa-hero p {
+        font-size: 1rem !important;
+        color: var(--text-secondary) !important;
+        max-width: 72ch;
+        line-height: 1.55;
+        margin-bottom: 1.4rem;
+    }
+    .adaa-stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+        border-top: 1px solid var(--border-hairline);
+        padding-top: 1.15rem;
+    }
+    .adaa-stat-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+    }
+    .adaa-stat-val {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-top: 0.15rem;
+    }
+
+    /* Neutral sharp primary & secondary buttons */
+    .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
+        background-color: var(--bg-action) !important;
+        color: #fcfcfd !important;
+        border: 1px solid #323337 !important;
+        font-weight: 500 !important;
+        padding: 0.55rem 1.15rem !important;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover {
+        border-color: var(--brand-glow) !important;
+        box-shadow: 0 0 18px -4px rgba(200, 48, 58, 0.45) !important;
+    }
+
+    /* Raised cards, metrics, expanders, sidebar */
+    section[data-testid="stSidebar"] {
+        background-color: var(--bg-surface) !important;
+        border-right: 1px solid var(--border-hairline) !important;
+    }
+    div[data-testid="stMetric"] {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-hairline) !important;
+        padding: 0.85rem 1rem !important;
+    }
+    .stExpander {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-hairline) !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--border-hairline);
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-hairline) !important;
+        color: var(--text-secondary) !important;
+        padding: 0.5rem 1rem !important;
+    }
+    .stTabs [aria-selected="true"] {
+        border-color: var(--brand-glow) !important;
+        color: var(--text-primary) !important;
+    }
+    @media (max-width: 768px) {
+        .adaa-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .adaa-hero { padding: 1.4rem 1.25rem; }
+    }
+    </style>
+    <div class="adaa-hero">
+        <div class="adaa-eyebrow">WPI CS 534 · Adversarial Data Analysis Agent</div>
+        <h1>Statistical claims that survive falsification.</h1>
+        <p>Standard data agents stop at correlation. ADAA pits an Explorer against a Devil's Advocate and an impartial Referee to catch Simpson's Paradox, confounder collapse, instability, and data leakage before you act.</p>
+        <div class="adaa-stats-row">
+            <div><div class="adaa-stat-label">01 Explorer</div><div class="adaa-stat-val">Hypothesis Mining</div></div>
+            <div><div class="adaa-stat-label">02 Devil's Advocate</div><div class="adaa-stat-val">4 Stress Batteries</div></div>
+            <div><div class="adaa-stat-label">03 Referee</div><div class="adaa-stat-val">Rule-Logged Verdicts</div></div>
+            <div><div class="adaa-stat-label">04 Copilot</div><div class="adaa-stat-val">Verified Q&amp;A</div></div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
 # Sidebar: Devil's Advocate Configuration
