@@ -1568,7 +1568,7 @@ with col_right:
 
             sug_col88, sug_col89, sug_col90 = st.columns(3)
             with sug_col88:
-                if st.button("📐 Pettitt Anderson-Darling", key="sug_ad"):
+                if st.button("📐 Pettitt Anderson-Darling", key="sug_pettitt_ad"):
                     narrator = LLMNarrator(provider=llm_provider)
                     st.session_state["last_copilot_q"] = "Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test"
                     st.session_state["last_copilot_a"] = narrator.answer_query("Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test", findings, dataset_name=dataset_name)
