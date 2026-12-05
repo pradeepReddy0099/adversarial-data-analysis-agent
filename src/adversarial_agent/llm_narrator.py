@@ -517,7 +517,7 @@ class LLMNarrator:
                 )
             return "DFBETAS identifies individual observations exerting excessive leverage on the estimated slope parameter."
 
-        if (any(w in q_lower for w in ["jarque", "bera"]) or "normality" in q_lower) and not any(w in q_lower for w in ["shapiro", "wilk", "francia", "dagostino", "d'agostino", "anderson", "lilliefors", "cramer", "cramér", "mises", "cvm", "kuiper", "hosking", "l-moment", "l-moments", "doornik", "hansen", "dh", "epps", "pulley", "baringhaus", "henze", "zirkler", "bhz", "vasicek", "entropy", "zhang", "z_k", "lin", "mudholkar", "z_lm", "bontemps", "meddahi", "hermite", "m_bm", "spiegelhalter", "n_sp", "martinez", "iglewicz", "i_mi", "bowman", "shenton", "k2_bs", "k^2_bs", "stephenson", "s_step"]):
+        if (any(w in q_lower for w in ["jarque", "bera"]) or "normality" in q_lower) and not any(w in q_lower for w in ["shapiro", "wilk", "francia", "dagostino", "d'agostino", "anderson", "lilliefors", "cramer", "cramér", "mises", "cvm", "kuiper", "hosking", "l-moment", "l-moments", "doornik", "hansen", "dh", "epps", "pulley", "baringhaus", "henze", "zirkler", "bhz", "vasicek", "entropy", "zhang", "z_k", "lin", "mudholkar", "z_lm", "bontemps", "meddahi", "hermite", "m_bm", "spiegelhalter", "n_sp", "martinez", "iglewicz", "i_mi", "bowman", "shenton", "k2_bs", "k^2_bs", "stephenson", "s_step", "filliben", "ppcc"]):
             jb_items = []
             for f in findings:
                 stab = f.get("audit", {}).get("stability_audit", {})
@@ -1518,7 +1518,7 @@ class LLMNarrator:
                 )
             return "Bartlett's test evaluates whether residual variances are homogeneous across conditioning strata to protect against Behrens-Fisher distortions."
 
-        if any(w in q_lower for w in ["aipw", "doubly robust", "augmented inverse probability", "robins"]):
+        if any(w in q_lower for w in ["aipw", "doubly robust", "augmented inverse probability"]) or ("robins" in q_lower and not any(w in q_lower for w in ["hernan", "msm", "marginal"])):
             aipw_items = []
             for f in findings:
                 conf = f.get("audit", {}).get("confounder_audit", {})
