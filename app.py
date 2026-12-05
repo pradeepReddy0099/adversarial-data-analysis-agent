@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 import json
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -267,6 +268,70 @@ with col_right:
         m3.metric("🟡 Simpson's Paradox", c_simpson)
         m4.metric("🔴 Confounded", c_spurious)
         m5.metric("Decision Risk Score", f"{risk['score']}/100", delta=risk['tier'], delta_color="inverse")
+
+        # Visual Audit Overview (Charts instead of walls of text)
+        ov_col1, ov_col2 = st.columns([1, 2])
+        with ov_col1:
+            verdict_df = pd.DataFrame([
+                {"Verdict": "Robust", "Count": c_robust},
+                {"Verdict": "Simpson's Paradox", "Count": c_simpson},
+                {"Verdict": "Confounded / Unstable", "Count": c_spurious},
+            ])
+            verdict_df = verdict_df[verdict_df["Count"] > 0]
+            if not verdict_df.empty:
+                donut = (
+                    alt.Chart(verdict_df)
+                    .mark_arc(innerRadius=48, outerRadius=82)
+                    .encode(
+                        theta=alt.Theta("Count:Q"),
+                        color=alt.Color(
+                            "Verdict:N",
+                            scale=alt.Scale(
+                                domain=["Robust", "Simpson's Paradox", "Confounded / Unstable"],
+                                range=["#22c55e", "#f59e0b", "#c8303a"],
+                            ),
+                            legend=alt.Legend(orient="bottom", title=None, labelColor="#e5e5e4"),
+                        ),
+                        tooltip=["Verdict", "Count"],
+                    )
+                    .properties(height=230, title=alt.TitleParams("Verdict Breakdown", color="#faf8f9", fontSize=14))
+                    .configure_view(strokeWidth=0)
+                    .configure(background="#121315")
+                )
+                st.altair_chart(donut, use_container_width=True)
+
+        with ov_col2:
+            claims_df = pd.DataFrame([
+                {
+                    "Pair": f"{f['claim']['source_variable']} → {f['claim']['target_variable']}",
+                    "Effect": abs(float(f["claim"]["statistic_value"])) if f["claim"]["statistic_name"] != "ANOVA_F" else min(1.0, float(f["claim"]["statistic_value"]) / 100.0),
+                    "RawLabel": f"{f['claim']['statistic_name']} = {f['claim']['statistic_value']:.3f}",
+                    "Status": "Robust" if f["verdict"] == "ROBUST_VERIFIED" else ("Simpson's Paradox" if "SIMPSON" in f["verdict"] else "Confounded / Unstable"),
+                }
+                for f in findings
+            ])
+            if not claims_df.empty:
+                overview_bar = (
+                    alt.Chart(claims_df)
+                    .mark_bar(size=18)
+                    .encode(
+                        x=alt.X("Effect:Q", title="Normalized Effect Magnitude", axis=alt.Axis(labelColor="#d6d6d5", titleColor="#d6d6d5", gridColor="#222325")),
+                        y=alt.Y("Pair:N", sort="-x", title=None, axis=alt.Axis(labelColor="#faf8f9", labelLimit=200)),
+                        color=alt.Color(
+                            "Status:N",
+                            scale=alt.Scale(
+                                domain=["Robust", "Simpson's Paradox", "Confounded / Unstable"],
+                                range=["#22c55e", "#f59e0b", "#c8303a"],
+                            ),
+                            legend=None,
+                        ),
+                        tooltip=["Pair", "Status", "RawLabel"],
+                    )
+                    .properties(height=230, title=alt.TitleParams("Audited Claims by Effect & Status", color="#faf8f9", fontSize=14))
+                    .configure_view(strokeWidth=0)
+                    .configure(background="#121315")
+                )
+                st.altair_chart(overview_bar, use_container_width=True)
         
         st.write("---")
         
@@ -327,660 +392,701 @@ with col_right:
                             st.success(f"**Audit Status:** {audit['falsification_reason']}")
                             
                         simpsons = audit.get("simpsons_audit", {})
-                        if simpsons.get("cmh_odds_ratio") is not None:
-                            st.markdown(f"**Cochran-Mantel-Haenszel Test:** Common OR = `{simpsons['cmh_odds_ratio']:.3f}` (p = `{simpsons.get('cmh_p_value', 0.0):.3e}`)")
-                        if simpsons.get("tarone_homogeneity_p") is not None:
-                            st.markdown(f"**Tarone Homogeneity Test:** `p = {simpsons['tarone_homogeneity_p']:.3e}` (χ² = `{simpsons.get('tarone_chi2', 0.0):.2f}`)")
-                        if simpsons.get("i_squared") is not None:
-                            st.markdown(f"**Higgins & Thompson I² Heterogeneity:** `{simpsons['i_squared']:.1f}%` (Cochran's Q = `{simpsons.get('cochrans_q', 0.0):.2f}`)")
-                        if simpsons.get("begg_funnel_p") is not None:
-                            st.markdown(f"**Begg & Mazumdar Funnel Test:** τ = `{simpsons.get('begg_funnel_tau', 0.0):.2f}` (p = `{simpsons['begg_funnel_p']:.3e}`)")
-                        if simpsons.get("e_value") is not None:
-                            st.markdown(f"**Causal Sensitivity E-Value:** `{simpsons['e_value']:.2f}`")
-                        if simpsons.get("tau_squared") is not None:
-                            st.markdown(f"**DerSimonian-Laird Heterogeneity Variance:** `τ² = {simpsons['tau_squared']:.4f}`")
-                        if simpsons.get("egger_test_p") is not None:
-                            eg_flag = " ⚠️ Asymmetric" if simpsons["egger_test_p"] < 0.05 else " (Symmetric)"
-                            st.markdown(f"**Egger Regression Test:** t = `{simpsons.get('egger_test_t', 0.0):.2f}` (p = `{simpsons['egger_test_p']:.3e}`){eg_flag}")
-                        if simpsons.get("trim_and_fill_k0") is not None and simpsons.get("trim_and_fill_k0", 0) > 0:
-                            st.markdown(f"**Duval-Tweedie Trim & Fill:** `{simpsons['trim_and_fill_k0']}` missing strata imputed (adjusted stat = `{simpsons.get('trim_and_fill_adjusted_stat', 0.0):.4f}`)")
-                        if simpsons.get("hausman_p") is not None:
-                            h_flag = " ⚠️ Inconsistent / Endogenous" if simpsons.get("is_hausman_inconsistent") else " (Consistent)"
-                            st.markdown(f"**Hausman Endogeneity Test:** H = `{simpsons.get('hausman_stat', 0.0):.2f}` (p = `{simpsons['hausman_p']:.3e}`){h_flag}")
-                        if simpsons.get("breslow_day_p") is not None:
-                            bd_flag = " ⚠️ Heterogeneous" if simpsons["breslow_day_p"] < 0.05 else " (Homogeneous)"
-                            st.markdown(f"**Breslow-Day Homogeneity Test:** χ² = `{simpsons.get('breslow_day_chi2', 0.0):.2f}` (p = `{simpsons['breslow_day_p']:.3e}`){bd_flag}")
-                        if simpsons.get("vuong_p") is not None:
-                            v_flag = " ⚠️ Stratification Significantly Favored" if simpsons.get("is_stratification_favored") else " (Equivalent)"
-                            st.markdown(f"**Vuong Model Selection Test:** z = `{simpsons.get('vuong_z', 0.0):.2f}` (p = `{simpsons['vuong_p']:.3e}`){v_flag}")
-                        if simpsons.get("higgins_h_squared") is not None and simpsons.get("higgins_h_squared") > 1.0:
-                            st.markdown(f"**Higgins H² Heterogeneity:** `{simpsons['higgins_h_squared']:.2f}` (Inflation Factor H = `{np.sqrt(simpsons['higgins_h_squared']):.2f}`)")
-                        if simpsons.get("galbraith_outlier_count", 0) > 0:
-                            st.markdown(f"**Galbraith Radial Outliers:** `{simpsons['galbraith_outlier_count']}` strata flagged (`{', '.join(simpsons.get('galbraith_outlier_subgroups', []))}`)")
-                        if simpsons.get("woolf_p") is not None:
-                            w_flag = " ⚠️ Heterogeneous" if simpsons.get("is_woolf_heterogeneous") else " (Homogeneous)"
-                            st.markdown(f"**Woolf Odds Ratio Heterogeneity Test:** χ² = `{simpsons.get('woolf_chi2', 0.0):.2f}` (p = `{simpsons['woolf_p']:.3e}`){w_flag}")
-                        if simpsons.get("freeman_tukey_p") is not None:
-                            ft_flag = " ⚠️ Heterogeneous" if simpsons.get("is_freeman_tukey_heterogeneous") else " (Homogeneous)"
-                            st.markdown(f"**Freeman-Tukey Double-Arcsine Homogeneity:** χ² = `{simpsons.get('freeman_tukey_chi2', 0.0):.2f}` (p = `{simpsons['freeman_tukey_p']:.3e}`){ft_flag}")
-                        if simpsons.get("kruskal_wallis_p") is not None:
-                            kw_flag = " ⚠️ Strata Shift" if simpsons.get("is_kruskal_heterogeneous") else " (Invariant Medians)"
-                            st.markdown(f"**Kruskal-Wallis Rank Heterogeneity:** H = `{simpsons.get('kruskal_wallis_h', 0.0):.2f}` (p = `{simpsons['kruskal_wallis_p']:.3e}`){kw_flag}")
-                        if simpsons.get("peto_p_value") is not None:
-                            peto_flag = " ⚠️ Heterogeneous" if simpsons.get("is_peto_heterogeneous") else " (Homogeneous)"
-                            st.markdown(f"**Peto Odds Ratio & Heterogeneity:** OR_Peto = `{simpsons.get('peto_odds_ratio', 0.0):.3f}` (Z = `{simpsons.get('peto_z_stat', 0.0):.2f}`, p = `{simpsons.get('peto_p_value', 0.0):.3e}; Q = {simpsons.get('peto_heterogeneity_q', 0.0):.2f}`, p_het = `{simpsons.get('peto_heterogeneity_p', 0.0):.3e}`){peto_flag}")
-                        if simpsons.get("fligner_killeen_p") is not None:
-                            flig_flag = " ⚠️ Heterogeneous Variances" if simpsons.get("is_fligner_heterogeneous") else " (Homoscedastic Strata)"
-                            st.markdown(f"**Fligner-Killeen Variance Homogeneity:** χ² = `{simpsons.get('fligner_killeen_stat', 0.0):.2f}` (p = `{simpsons.get('fligner_killeen_p', 0.0):.3e}`){flig_flag}")
-                        if simpsons.get("harbord_p_value") is not None:
-                            harb_flag = " ⚠️ Funnel Asymmetry (p < 0.05)" if simpsons.get("is_harbord_asymmetric") else " (Symmetric Strata)"
-                            st.markdown(f"**Harbord Modified Score Asymmetry:** t = `{simpsons.get('harbord_t_stat', 0.0):.2f}` (p = `{simpsons.get('harbord_p_value', 0.0):.3e}`){harb_flag}")
-                        if simpsons.get("brown_forsythe_p") is not None:
-                            bf_flag = " ⚠️ Heterogeneous Variances" if simpsons.get("is_brown_forsythe_heterogeneous") else " (Homoscedastic Strata)"
-                            st.markdown(f"**Brown-Forsythe Scale Homogeneity:** W = `{simpsons.get('brown_forsythe_stat', 0.0):.2f}` (p = `{simpsons.get('brown_forsythe_p', 0.0):.3e}`){bf_flag}")
-                        if simpsons.get("peters_test_p") is not None:
-                            peters_flag = " ⚠️ Funnel Asymmetry (p < 0.05)" if simpsons.get("is_peters_asymmetric") else " (Symmetric Strata)"
-                            st.markdown(f"**Peters Regression Asymmetry Test:** t = `{simpsons.get('peters_test_t', 0.0):.2f}` (p = `{simpsons.get('peters_test_p', 0.0):.3e}`){peters_flag}")
-                        if simpsons.get("kish_design_effect") is not None:
-                            vr_flag = " (Variance Reduction)" if simpsons.get("stratified_variance_ratio", 1.0) < 1.0 else " (Variance Inflation)"
-                            st.markdown(f"**Kish Stratification Design Effect:** D_Kish = `{simpsons.get('kish_design_effect', 0.0):.2f}` (Var Ratio = `{simpsons.get('stratified_variance_ratio', 0.0):.2f}`{vr_flag})")
-                        if simpsons.get("rucker_test_p") is not None:
-                            ruck_flag = " ⚠️ Arcsine Funnel Asymmetry (p < 0.05)" if simpsons.get("is_rucker_asymmetric") else " (Symmetric Strata Precision)"
-                            st.markdown(f"**Rücker Arcsine Asymmetry Test:** t = `{simpsons.get('rucker_test_t', 0.0):.2f}` (p = `{simpsons.get('rucker_test_p', 0.0):.3e}`){ruck_flag}")
-                        if simpsons.get("levene_p") is not None:
-                            lev_flag = " ⚠️ Unequal Scale Spread (p < 0.05)" if simpsons.get("is_levene_heterogeneous") else " (Homoscedastic Strata Spread)"
-                            st.markdown(f"**Levene Scale Homogeneity:** W = `{simpsons.get('levene_stat', 0.0):.2f}` (p = `{simpsons.get('levene_p', 0.0):.3e}`){lev_flag}")
-                        if simpsons.get("macaskill_test_p") is not None:
-                            mac_flag = " ⚠️ Funnel Asymmetry / Small Strata Bias (p < 0.05)" if simpsons.get("is_macaskill_asymmetric") else " (Symmetric Strata Precision)"
-                            st.markdown(f"**Macaskill Weighted Funnel Asymmetry:** t = `{simpsons.get('macaskill_test_t', 0.0):.2f}` (p = `{simpsons.get('macaskill_test_p', 0.0):.3e}`){mac_flag}")
-                        if simpsons.get("bartlett_p") is not None:
-                            bart_flag = " ⚠️ Unequal Scale Spread (p < 0.05)" if simpsons.get("is_bartlett_heterogeneous") else " (Homoscedastic Strata Spread)"
-                            st.markdown(f"**Bartlett Scale Homogeneity:** B = `{simpsons.get('bartlett_stat', 0.0):.2f}` (p = `{simpsons.get('bartlett_p', 0.0):.3e}`){bart_flag}")
-                        if simpsons.get("deeks_test_p") is not None:
-                            deeks_flag = " ⚠️ DOR Funnel Asymmetry (p < 0.05)" if simpsons.get("is_deeks_asymmetric") else " (Symmetric DOR Precision)"
-                            st.markdown(f"**Deeks DOR Funnel Asymmetry:** t = `{simpsons.get('deeks_test_t', 0.0):.2f}` (p = `{simpsons.get('deeks_test_p', 0.0):.3e}`){deeks_flag}")
-                        if simpsons.get("mood_p_value") is not None:
-                            mood_flag = " ⚠️ Unequal Rank Dispersion (p < 0.05)" if simpsons.get("is_mood_heterogeneous") else " (Homoscedastic Median Spread)"
-                            st.markdown(f"**Mood Median-Rank Scale Dispersion:** Z = `{simpsons.get('mood_stat_z', 0.0):.2f}` (p = `{simpsons.get('mood_p_value', 0.0):.3e}`){mood_flag}")
-                        if simpsons.get("thompson_sharp_p") is not None:
-                            ts_flag = " ⚠️ Random-Effects Funnel Asymmetry (p < 0.05)" if simpsons.get("is_thompson_asymmetric") else " (Symmetric RE Precision)"
-                            st.markdown(f"**Thompson-Sharp Funnel Test:** t = `{simpsons.get('thompson_sharp_t', 0.0):.2f}` (p = `{simpsons.get('thompson_sharp_p', 0.0):.3e}`){ts_flag}")
-                        if simpsons.get("ansari_bradley_p") is not None:
-                            ab_flag = " ⚠️ Unequal Rank-Sum Dispersion (p < 0.05)" if simpsons.get("is_ansari_heterogeneous") else " (Homogeneous Scale Spread)"
-                            st.markdown(f"**Ansari-Bradley Scale Dispersion:** W = `{simpsons.get('ansari_bradley_stat', 0.0):.2f}` (p = `{simpsons.get('ansari_bradley_p', 0.0):.3e}`){ab_flag}")
-                        if simpsons.get("moreno_test_p") is not None:
-                            moreno_flag = " ⚠️ Variance-Dependent Funnel Asymmetry (p < 0.05)" if simpsons.get("is_moreno_asymmetric") else " (Symmetric Precision)"
-                            st.markdown(f"**Moreno Funnel Asymmetry Test:** t = `{simpsons.get('moreno_test_t', 0.0):.2f}` (p = `{simpsons.get('moreno_test_p', 0.0):.3e}`){moreno_flag}")
-                        if simpsons.get("siegel_tukey_p") is not None:
-                            st_flag = " ⚠️ Unequal Rank Extremes Dispersion (p < 0.05)" if simpsons.get("is_siegel_tukey_heterogeneous") else " (Equidispersed Extremes)"
-                            st.markdown(f"**Siegel-Tukey Rank Extremes Scale:** W = `{simpsons.get('siegel_tukey_stat', 0.0):.2f}` (p = `{simpsons.get('siegel_tukey_p', 0.0):.3e}`){st_flag}")
-                        if simpsons.get("sterne_test_p") is not None:
-                            sterne_flag = " ⚠️ Standard-Error Funnel Asymmetry (p < 0.05)" if simpsons.get("is_sterne_asymmetric") else " (Symmetric SE Precision)"
-                            st.markdown(f"**Sterne-Egger Funnel Asymmetry:** t = `{simpsons.get('sterne_test_t', 0.0):.2f}` (p = `{simpsons.get('sterne_test_p', 0.0):.3e}`){sterne_flag}")
-                        if simpsons.get("klotz_scale_p") is not None:
-                            klotz_flag = " ⚠️ Unequal Normal Scores Scale (p < 0.05)" if simpsons.get("is_klotz_heterogeneous") else " (Equidispersed Normal Scores)"
-                            st.markdown(f"**Klotz Normal Scores Scale:** Z = `{simpsons.get('klotz_scale_stat', 0.0):.2f}` (p = `{simpsons.get('klotz_scale_p', 0.0):.3e}`){klotz_flag}")
-                        if simpsons.get("lfk_index") is not None:
-                            lfk_flag = " ⚠️ Major Funnel Asymmetry (|LFK| > 2.0)" if simpsons.get("is_lfk_asymmetric") else " (Symmetric Precision)"
-                            st.markdown(f"**LFK Funnel Asymmetry Index:** LFK = `{simpsons['lfk_index']:.2f}`{lfk_flag}")
-                        if simpsons.get("conover_p_value") is not None:
-                            con_flag = " ⚠️ Unequal Scale Dispersion (p < 0.05)" if simpsons.get("is_conover_heterogeneous") else " (Equidispersed Squared Ranks)"
-                            st.markdown(f"**Conover Squared Ranks Scale:** Z = `{simpsons.get('conover_stat_z', 0.0):.2f}` (p = `{simpsons.get('conover_p_value', 0.0):.3e}`){con_flag}")
-                        if simpsons.get("pet_test_p") is not None:
-                            pet_flag = " ⚠️ Small-Stratum Reporting Bias (p < 0.05)" if simpsons.get("is_pet_asymmetric") else " (Symmetric Precision Limit)"
-                            st.markdown(f"**PET-PEESE Meta-Regression:** t_PET = `{simpsons.get('pet_test_t', 0.0):.2f}` (p = `{simpsons.get('pet_test_p', 0.0):.3e}`), t_PEESE = `{simpsons.get('peese_test_t', 0.0):.2f}`{pet_flag}")
-                        if simpsons.get("sukhatme_p_value") is not None:
-                            sukh_flag = " ⚠️ Unequal Scale Dispersion (p < 0.05)" if simpsons.get("is_sukhatme_heterogeneous") else " (Homogeneous Scale Spread)"
-                            st.markdown(f"**Sukhatme Rank Dispersion Scale:** Z = `{simpsons.get('sukhatme_stat_z', 0.0):.2f}` (p = `{simpsons.get('sukhatme_p_value', 0.0):.3e}`){sukh_flag}")
-                        if simpsons.get("tang_test_p") is not None:
-                            tang_flag = " ⚠️ Small-Study Reporting Bias (p < 0.05)" if simpsons.get("is_tang_asymmetric") else " (Symmetric Precision Limit)"
-                            st.markdown(f"**Tang-Liu Funnel Asymmetry:** t = `{simpsons.get('tang_test_t', 0.0):.2f}` (p = `{simpsons.get('tang_test_p', 0.0):.3e}`){tang_flag}")
-                        if simpsons.get("capon_p_value") is not None:
-                            capon_flag = " ⚠️ LMP Normal Order Scale Dispersion (p < 0.05)" if simpsons.get("is_capon_heterogeneous") else " (Homogeneous Normal Order Spread)"
-                            st.markdown(f"**Capon Normal Scores Scale:** Z = `{simpsons.get('capon_stat_z', 0.0):.2f}` (p = `{simpsons.get('capon_p_value', 0.0):.3e}`){capon_flag}")
-                        if simpsons.get("pustejovsky_test_p") is not None:
-                            pust_flag = " ⚠️ Variance-Stabilized Asymmetry (p < 0.05)" if simpsons.get("is_pustejovsky_asymmetric") else " (Symmetric Precision Limit)"
-                            st.markdown(f"**Pustejovsky-Rodgers Funnel Asymmetry:** t = `{simpsons.get('pustejovsky_test_t', 0.0):.2f}` (p = `{simpsons.get('pustejovsky_test_p', 0.0):.3e}`){pust_flag}")
-                        if simpsons.get("moses_stat_p") is not None:
-                            moses_flag = " ⚠️ Sub-Sample Scale Dispersion (p < 0.05)" if simpsons.get("is_moses_heterogeneous") else " (Homogeneous Sub-Sample Spread)"
-                            st.markdown(f"**Moses Sub-Sample Scale:** U = `{simpsons.get('moses_stat_u', 0.0):.1f}` (p = `{simpsons.get('moses_stat_p', 0.0):.3e}`){moses_flag}")
-                        if simpsons.get("schwarzer_test_p") is not None:
-                            schw_flag = " ⚠️ Arcsine Funnel Asymmetry (p < 0.05)" if simpsons.get("is_schwarzer_asymmetric") else " (Symmetric Arcsine Precision)"
-                            st.markdown(f"**Schwarzer Arcsine Funnel Asymmetry:** t = `{simpsons.get('schwarzer_test_t', 0.0):.2f}` (p = `{simpsons.get('schwarzer_test_p', 0.0):.3e}`){schw_flag}")
-                        if simpsons.get("westenberg_stat_p") is not None:
-                            west_flag = " ⚠️ IQR Scale Dispersion (p < 0.05)" if simpsons.get("is_westenberg_heterogeneous") else " (Homogeneous IQR Spread)"
-                            st.markdown(f"**Westenberg IQR Scale:** Z = `{simpsons.get('westenberg_stat_z', 0.0):.2f}` (p = `{simpsons.get('westenberg_stat_p', 0.0):.3e}`){west_flag}")
-                        if simpsons.get("tes_p_value") is not None:
-                            tes_flag = " ⚠️ Excess Significance Detected (p < 0.05)" if simpsons.get("is_tes_excessive") else " (Expected Statistical Discovery Power)"
-                            st.markdown(f"**Ioannidis-Trikalinos TES Excess Test:** A = `{simpsons.get('tes_excess_ratio', 0.0):.2f}` (χ² = `{simpsons.get('tes_chi2', 0.0):.2f}`, p = `{simpsons.get('tes_p_value', 0.0):.3e}`){tes_flag}")
-                        if simpsons.get("obrien_stat_f") is not None:
-                            ob_flag = " ⚠️ Scale Dispersion Heterogeneity (p < 0.05)" if simpsons.get("is_obrien_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**O'Brien Homogeneity of Variance:** F = `{simpsons.get('obrien_stat_f', 0.0):.2f}` (p = `{simpsons.get('obrien_p_value', 0.0):.3e}`){ob_flag}")
-                        if simpsons.get("copas_test_p") is not None:
-                            copas_flag = " ⚠️ Selection Bias / Funnel Asymmetry (p < 0.05)" if simpsons.get("is_copas_asymmetric") else " (Unbiased Stratum Precision)"
-                            st.markdown(f"**Copas Selection Asymmetry:** t = `{simpsons.get('copas_test_t', 0.0):.2f}` (p = `{simpsons.get('copas_test_p', 0.0):.3e}`){copas_flag}")
-                        if simpsons.get("cochran_c_p") is not None:
-                            cochran_flag = " ⚠️ Disproportionate Variance Outlier (p < 0.05)" if simpsons.get("is_cochran_c_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Cochran's C Variance Test:** C = `{simpsons.get('cochran_c_stat', 0.0):.3f}` (p = `{simpsons.get('cochran_c_p', 0.0):.3e}`){cochran_flag}")
-                        if simpsons.get("gail_simon_p") is not None:
-                            gs_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_gail_simon_reversal") else " (Quantitative Interaction / Uniform Sign)"
-                            st.markdown(f"**Gail-Simon Qualitative Interaction Test:** s_GS = `{simpsons.get('gail_simon_stat', 0.0):.2f}` (p = `{simpsons.get('gail_simon_p', 0.0):.3e}`){gs_flag}")
-                        if simpsons.get("hartley_fmax_p") is not None:
-                            hartley_flag = " ⚠️ Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_hartley_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Hartley F_max Variance Ratio:** F_max = `{simpsons.get('hartley_fmax_stat', 0.0):.2f}` (p = `{simpsons.get('hartley_fmax_p', 0.0):.3e}`){hartley_flag}")
-                        if simpsons.get("piantadosi_byar_green_p") is not None:
-                            pbg_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_pbg_reversal") else " (Uniform Direction / Monotone)"
-                            st.markdown(f"**Piantadosi-Byar-Green Likelihood-Ratio Interaction:** s_PBG = `{simpsons.get('piantadosi_byar_green_stat', 0.0):.2f}` (p = `{simpsons.get('piantadosi_byar_green_p', 0.0):.3e}`){pbg_flag}")
-                        if simpsons.get("layard_p_value") is not None:
-                            layard_flag = " ⚠️ Kurtosis-Robust Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_layard_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Layard Kurtosis-Robust Variance Test:** L = `{simpsons.get('layard_stat_l', 0.0):.2f}` (p = `{simpsons.get('layard_p_value', 0.0):.3e}`){layard_flag}")
-                        if simpsons.get("pan_score_p") is not None:
-                            pan_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_pan_reversal") else " (Uniform Direction / Monotone)"
-                            st.markdown(f"**Pan Directional Qualitative Score Test:** S_Pan = `{simpsons.get('pan_score_stat', 0.0):.2f}` (p = `{simpsons.get('pan_score_p', 0.0):.3e}`){pan_flag}")
-                        if simpsons.get("samiuddin_p_value") is not None:
-                            sam_flag = " ⚠️ Kurtosis-Adjusted Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_samiuddin_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Samiuddin-Atiqullah Scale Homogeneity:** F_Sam = `{simpsons.get('samiuddin_stat_f', 0.0):.2f}` (p = `{simpsons.get('samiuddin_p_value', 0.0):.3e}`){sam_flag}")
-                        if simpsons.get("silvapulle_sen_p") is not None:
-                            silva_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_silvapulle_reversal") else " (Uniform Direction / Concordant)"
-                            st.markdown(f"**Silvapulle-Sen Likelihood-Ratio Inversion:** S_SS = `{simpsons.get('silvapulle_sen_stat', 0.0):.2f}` (p = `{simpsons.get('silvapulle_sen_p', 0.0):.3e}`){silva_flag}")
-                        if simpsons.get("miller_jackknife_p_value") is not None:
-                            miller_flag = " ⚠️ Distribution-Free Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_miller_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Miller Jackknife Variance Homogeneity:** F_Miller = `{simpsons.get('miller_jackknife_stat_f', 0.0):.2f}` (p = `{simpsons.get('miller_jackknife_p_value', 0.0):.3e}`){miller_flag}")
-                        if simpsons.get("berger_p_value") is not None:
-                            berger_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_berger_reversal") else " (Uniform Direction / Concordant)"
-                            st.markdown(f"**Berger Intersection-Union Test:** Z_Berger = `{simpsons.get('berger_stat_z', 0.0):.2f}` (p = `{simpsons.get('berger_p_value', 0.0):.3e}`){berger_flag}")
-                        if simpsons.get("shoemaker_p_value") is not None:
-                            shoe_flag = " ⚠️ Kurtosis-Adjusted Scale Heterogeneity (p < 0.05)" if simpsons.get("is_shoemaker_heterogeneous") else " (Homogeneous Stratum Scales)"
-                            st.markdown(f"**Shoemaker Kurtosis-Adjusted Scale:** Z_Shoe = `{simpsons.get('shoemaker_stat_z', 0.0):.2f}` (p = `{simpsons.get('shoemaker_p_value', 0.0):.3e}`){shoe_flag}")
-                        if simpsons.get("demets_simon_p_value") is not None:
-                            ds_flag = " ⚠️ Qualitative Cross-Over Reversal Proven (p < 0.05)" if simpsons.get("is_demets_simon_reversal") else " (Concordant Direction)"
-                            st.markdown(f"**DeMets-Simon Qualitative Interaction:** Q_DS = `{simpsons.get('demets_simon_stat_q', 0.0):.2f}` (p = `{simpsons.get('demets_simon_p_value', 0.0):.3e}`){ds_flag}")
-                        if simpsons.get("box_andersen_p_value") is not None:
-                            ba_flag = " ⚠️ Kurtosis-Robust Scale Heterogeneity (p < 0.05)" if simpsons.get("is_box_andersen_heterogeneous") else " (Homogeneous Stratum Dispersion)"
-                            st.markdown(f"**Box-Andersen Kurtosis Scale:** M_BA = `{simpsons.get('box_andersen_stat_m', 0.0):.2f}` (p = `{simpsons.get('box_andersen_p_value', 0.0):.3e}`){ba_flag}")
-                        if simpsons.get("pocock_hughes_lee_p_value") is not None:
-                            phl_flag = " ⚠️ Qualitative Cross-Over Reversal Proven (p < 0.05)" if simpsons.get("is_pocock_reversal") else " (Concordant Direction)"
-                            st.markdown(f"**Pocock-Hughes-Lee Qualitative Interaction:** Q_PHL = `{simpsons.get('pocock_hughes_lee_stat_q', 0.0):.2f}` (p = `{simpsons.get('pocock_hughes_lee_p_value', 0.0):.3e}`){phl_flag}")
-                        if simpsons.get("overall_woodward_p_value") is not None:
-                            ow_flag = " ⚠️ Kurtosis-Robust Scale Heterogeneity (p < 0.05)" if simpsons.get("is_overall_woodward_heterogeneous") else " (Homogeneous Stratum Dispersion)"
-                            st.markdown(f"**Overall-Woodward Modified Variance:** F_OW = `{simpsons.get('overall_woodward_stat_f', 0.0):.2f}` (p = `{simpsons.get('overall_woodward_p_value', 0.0):.3e}`){ow_flag}")
-                        if simpsons.get("crainiceanu_ruppert_p_value") is not None:
-                            cr_flag = " ⚠️ Random Subgroup Effect Variance Proven (p < 0.05)" if simpsons.get("is_crainiceanu_heterogeneous") else " (Homogeneous Subgroup Effects)"
-                            st.markdown(f"**Crainiceanu-Ruppert RLRT Heterogeneity:** RLRT = `{simpsons.get('crainiceanu_ruppert_stat_rlrt', 0.0):.2f}` (p = `{simpsons.get('crainiceanu_ruppert_p_value', 0.0):.3e}`){cr_flag}")
-                        if simpsons.get("lim_loh_p_value") is not None:
-                            ll_flag = " ⚠️ Robust Median-Centered Scale Heterogeneity (p < 0.05)" if simpsons.get("is_lim_loh_heterogeneous") else " (Homogeneous Stratum Scale)"
-                            st.markdown(f"**Lim-Loh Robust Variance Ratio:** W_LL = `{simpsons.get('lim_loh_stat_w', 0.0):.2f}` (p = `{simpsons.get('lim_loh_p_value', 0.0):.3e}`){ll_flag}")
-                        if simpsons.get("verbeke_molenberghs_p_value") is not None:
-                            vm_flag = " ⚠️ Random Subgroup Effect Variance Proven (p < 0.05)" if simpsons.get("is_verbeke_heterogeneous") else " (Homogeneous Subgroup Slopes)"
-                            st.markdown(f"**Verbeke-Molenberghs Score Test:** S_VM = `{simpsons.get('verbeke_molenberghs_stat_s', 0.0):.2f}` (p = `{simpsons.get('verbeke_molenberghs_p_value', 0.0):.3e}`){vm_flag}")
-                        if simpsons.get("conover_johnson_p_value") is not None:
-                            cj_flag = " ⚠️ Scale Dispersion Heterogeneity (p < 0.05)" if simpsons.get("is_conover_johnson_heterogeneous") else " (Homogeneous Subgroup Scale)"
-                            st.markdown(f"**Conover-Johnson Squared Ranks Test:** T_CJJ = `{simpsons.get('conover_johnson_stat_t', 0.0):.2f}` (p = `{simpsons.get('conover_johnson_p_value', 0.0):.3e}`){cj_flag}")
-                        if simpsons.get("hirotsu_p_value") is not None:
-                            hir_flag = " ⚠️ Ordered Subgroup Trend Heterogeneity (p < 0.05)" if simpsons.get("is_hirotsu_heterogeneous") else " (Concordant Subgroup Trends)"
-                            st.markdown(f"**Hirotsu Cumulative Chi-Squared Test:** S*_HIR = `{simpsons.get('hirotsu_stat_s', 0.0):.2f}` (p = `{simpsons.get('hirotsu_p_value', 0.0):.3e}`){hir_flag}")
-                        if simpsons.get("bartlett_kendall_p_value") is not None:
-                            bk_flag = " ⚠️ Stratum Log-Scale Heterogeneity (p < 0.05)" if simpsons.get("is_bartlett_kendall_heterogeneous") else " (Homogeneous Stratum Dispersion)"
-                            st.markdown(f"**Bartlett-Kendall Log-Variance Test:** T_BK = `{simpsons.get('bartlett_kendall_stat_t', 0.0):.2f}` (p = `{simpsons.get('bartlett_kendall_p_value', 0.0):.3e}`){bk_flag}")
-                        if simpsons.get("anderson_darling_p_value") is not None:
-                            ad_flag = " ⚠️ Distributional Stratum Divergence (p < 0.05)" if simpsons.get("is_anderson_darling_heterogeneous") else " (Homogeneous Stratum Distributions)"
-                            st.markdown(f"**Pettitt-Anderson-Darling Heterogeneity:** A²_AD = `{simpsons.get('anderson_darling_stat_a2', 0.0):.2f}` (p = `{simpsons.get('anderson_darling_p_value', 0.0):.3e}`){ad_flag}")
-                        if simpsons.get("box_m_p_value") is not None:
-                            bm_flag = " ⚠️ Likelihood-Ratio Scale Heterogeneity (p < 0.05)" if simpsons.get("is_box_m_heterogeneous") else " (Homogeneous Stratum Variances)"
-                            st.markdown(f"**Box's M Variance Homogeneity:** M_BOX = `{simpsons.get('box_m_stat', 0.0):.2f}` (p = `{simpsons.get('box_m_p_value', 0.0):.3e}`){bm_flag}")
-                        if simpsons.get("bohning_p_value") is not None:
-                            boh_flag = " ⚠️ Unobserved Mixture Stratum Heterogeneity (p < 0.05)" if simpsons.get("is_bohning_heterogeneous") else " (Homogeneous Stratum Effects)"
-                            st.markdown(f"**Böhning Profile Likelihood Score:** T_BOH = `{simpsons.get('bohning_stat_t', 0.0):.2f}` (p = `{simpsons.get('bohning_p_value', 0.0):.3e}`){boh_flag}")
-                        if simpsons.get("obrien_transform_p") is not None:
-                            ob_flag = " ⚠️ Robust Transform Scale Heterogeneity (p < 0.05)" if simpsons.get("is_obrien_transform_heterogeneous") else " (Homogeneous Transform Scale)"
-                            st.markdown(f"**O'Brien Generalized Transform Scale Test:** F_OB = `{simpsons.get('obrien_transform_f', 0.0):.2f}` (p = `{simpsons.get('obrien_transform_p', 0.0):.3e}`){ob_flag}")
-                        if simpsons.get("scholz_stephens_p_value") is not None:
-                            ss_flag = " ⚠️ Distributional Stratum Divergence (p < 0.05)" if simpsons.get("is_scholz_stephens_heterogeneous") else " (Homogeneous Stratum Distributions)"
-                            st.markdown(f"**Scholz-Stephens Anderson-Darling Heterogeneity:** A²_kN = `{simpsons.get('scholz_stephens_stat_t', 0.0):.2f}` (p = `{simpsons.get('scholz_stephens_p_value', 0.0):.3e}`){ss_flag}")
-                        if simpsons.get("welch_anova_p_value") is not None:
-                            welch_flag = " ⚠️ Heteroscedastic Stratum Mean Shifts (p < 0.05)" if simpsons.get("is_welch_anova_heterogeneous") else " (Homogeneous Stratum Means)"
-                            st.markdown(f"**Welch Heteroscedastic ANOVA:** W = `{simpsons.get('welch_anova_f_stat', 0.0):.2f}` (p = `{simpsons.get('welch_anova_p_value', 0.0):.3e}`){welch_flag}")
+                        if simpsons.get("confounder_column") and simpsons.get("breakdowns"):
+                            inline_rows = [{"Group": "Global", "Stat": float(simpsons["global_statistic"]), "State": "Global"}]
+                            for b in simpsons["breakdowns"]:
+                                inline_rows.append({"Group": str(b["group_name"]), "Stat": float(b["subgroup_statistic"]), "State": "Reversed" if b["reverses_sign"] else "Consistent"})
+                            df_in = pd.DataFrame(inline_rows)
+                            in_chart = (
+                                alt.Chart(df_in)
+                                .mark_bar(size=14)
+                                .encode(
+                                    x=alt.X("Stat:Q", title="Effect", axis=alt.Axis(labelColor="#d6d6d5", titleColor="#d6d6d5", gridColor="#222325")),
+                                    y=alt.Y("Group:N", sort=None, title=None, axis=alt.Axis(labelColor="#faf8f9", labelLimit=140)),
+                                    color=alt.Color("State:N", scale=alt.Scale(domain=["Global", "Consistent", "Reversed"], range=["#94a3b8", "#22c55e", "#c8303a"]), legend=None),
+                                    tooltip=["Group", "Stat", "State"],
+                                )
+                                .properties(height=max(120, 22 * len(df_in)))
+                                .configure_view(strokeWidth=0)
+                                .configure(background="#121315")
+                            )
+                            st.altair_chart(in_chart, use_container_width=True)
+                        elif audit.get("confounder_audit", {}).get("top_confounder"):
+                            ca = audit["confounder_audit"]
+                            df_ca = pd.DataFrame([
+                                {"Metric": "Raw |r|", "Value": abs(float(ca.get("raw_correlation", 0.0)))},
+                                {"Metric": f"Partial |r| (ctrl {ca['top_confounder']})", "Value": abs(float(ca.get("partial_correlation", 0.0)))},
+                            ])
+                            ca_chart = (
+                                alt.Chart(df_ca)
+                                .mark_bar(size=16)
+                                .encode(
+                                    x=alt.X("Value:Q", title="|r|", axis=alt.Axis(labelColor="#d6d6d5", titleColor="#d6d6d5", gridColor="#222325")),
+                                    y=alt.Y("Metric:N", sort=None, title=None, axis=alt.Axis(labelColor="#faf8f9", labelLimit=180)),
+                                    color=alt.Color("Metric:N", scale=alt.Scale(range=["#64748b", "#c8303a"]), legend=None),
+                                    tooltip=["Metric", "Value"],
+                                )
+                                .properties(height=100)
+                                .configure_view(strokeWidth=0)
+                                .configure(background="#121315")
+                            )
+                            st.altair_chart(ca_chart, use_container_width=True)
 
-                        conf_aud = audit.get("confounder_audit", {})
-                        if conf_aud.get("e_value") is not None:
-                            st.markdown(f"**VanderWeele E-Value:** `{conf_aud['e_value']:.2f}`")
-                        if conf_aud.get("aet_selection_ratio") is not None:
-                            aet_flag = " ⚠️ High Selection Vulnerability (R_AET < 1.0)" if conf_aud.get("is_aet_vulnerable") else " (Robust R_AET ≥ 1.0)"
-                            st.markdown(f"**Altonji-Elder-Taber Ratio:** R_AET = `{conf_aud['aet_selection_ratio']:.2f}`{aet_flag}")
-                        if conf_aud.get("imbens_manski_ci_low") is not None:
-                            im_flag = " 🟢 Excludes Zero" if conf_aud.get("imbens_manski_excludes_zero") else " ⚠️ Spans Zero"
-                            st.markdown(f"**Imbens-Manski 95% Partial Identification CI:** [`{conf_aud['imbens_manski_ci_low']:.3f}`, `{conf_aud.get('imbens_manski_ci_high', 0.0):.3f}`] (c_n = `{conf_aud.get('imbens_manski_cn', 0.0):.3f}`){im_flag}")
-                        if conf_aud.get("mallows_cp") is not None:
-                            cp_flag = " ⚠️ Severe Omitted Bias" if conf_aud.get("is_mallows_biased") else " (Well-Specified)"
-                            st.markdown(f"**Mallows' Cp Model Selection:** Cp = `{conf_aud['mallows_cp']:.2f}` (ΔCp = `{conf_aud.get('cp_bias_discrepancy', 0.0):+.2f}`){cp_flag}")
-                        if conf_aud.get("davidson_mackinnon_p") is not None:
-                            j_flag = " ⚠️ Confounder Favored (p < 0.05)" if conf_aud.get("is_j_test_rejected") else " (Original Model Adequate)"
-                            st.markdown(f"**Davidson-MacKinnon J-Test:** t_J = `{conf_aud.get('davidson_mackinnon_j_stat', 0.0):.2f}` (p = `{conf_aud['davidson_mackinnon_p']:.3e}`){j_flag}")
-                        if conf_aud.get("durbin_wu_hausman_p") is not None:
-                            dwh_flag = " ⚠️ Regressor Endogeneity (p < 0.05)" if conf_aud.get("is_dwh_endogenous") else " (Exogenous Specification)"
-                            st.markdown(f"**Durbin-Wu-Hausman Endogeneity Test:** F = `{conf_aud.get('durbin_wu_hausman_f', 0.0):.2f}` (p = `{conf_aud.get('durbin_wu_hausman_p', 0.0):.3e}`){dwh_flag}")
-                        if conf_aud.get("stock_yogo_f_stat") is not None:
-                            sy_flag = " ⚠️ Weak Confounder (F < 10)" if conf_aud.get("is_weak_confounder") else " (Strong First-Stage Coupling, F ≥ 10)"
-                            st.markdown(f"**Stock-Yogo First-Stage Relevance:** F = `{conf_aud.get('stock_yogo_f_stat', 0.0):.2f}`{sy_flag}")
-                        if conf_aud.get("bkw_condition_index") is not None:
-                            bkw_flag = " ⚠️ Severe Collinearity (κ ≥ 15)" if conf_aud.get("is_bkw_collinear") else " (Stable Conditioning)"
-                            st.markdown(f"**Belsley-Kuh-Welsch Condition Index:** κ = `{conf_aud.get('bkw_condition_index', 0.0):.2f}` (Max Var Prop = `{conf_aud.get('bkw_max_variance_prop', 0.0):.1%}`){bkw_flag}")
-                        if conf_aud.get("sargan_p_value") is not None:
-                            sarg_flag = " ⚠️ Restrictions Violated (p < 0.05)" if conf_aud.get("is_sargan_rejected") else " (Valid Overidentifying Restrictions)"
-                            st.markdown(f"**Sargan-Hansen Overidentification:** J = `{conf_aud.get('sargan_j_stat', 0.0):.2f}` (p = `{conf_aud.get('sargan_p_value', 0.0):.3e}`){sarg_flag}")
-                        if conf_aud.get("crump_overlap_ratio") is not None:
-                            crump_flag = f" ⚠️ Severe Lack of Common Support ({conf_aud['crump_overlap_ratio']:.1%} Off-Support)" if conf_aud.get("is_crump_overlap_deficient") else f" (Adequate Overlap, {conf_aud['crump_overlap_ratio']:.1%} Off-Support)"
-                            st.markdown(f"**Crump Propensity Score Overlap:** `{conf_aud['crump_overlap_ratio']:.1%}`{crump_flag}")
-                        if conf_aud.get("hansen_threshold_p") is not None:
-                            hansen_flag = f" ⚠️ Threshold Regime Shift (p = {conf_aud['hansen_threshold_p']:.3e})" if conf_aud.get("has_hansen_threshold_regime") else f" (Linear Response Adequate, p = {conf_aud['hansen_threshold_p']:.3e})"
-                            st.markdown(f"**Hansen Structural Threshold Test:** Sup F = `{conf_aud.get('hansen_threshold_f', 0.0):.2f}` (p = `{conf_aud['hansen_threshold_p']:.3e}`){hansen_flag}")
-                        if conf_aud.get("hosmer_lemeshow_p") is not None:
-                            hl_flag = f" ⚠️ Propensity Model Miscalibrated (p = {conf_aud['hosmer_lemeshow_p']:.3e})" if conf_aud.get("is_propensity_miscalibrated") else f" (Well-Calibrated Propensity, p = {conf_aud['hosmer_lemeshow_p']:.3e})"
-                            st.markdown(f"**Hosmer-Lemeshow Calibration:** χ² = `{conf_aud.get('hosmer_lemeshow_chi2', 0.0):.2f}` (p = `{conf_aud['hosmer_lemeshow_p']:.3e}`){hl_flag}")
-                        if conf_aud.get("hac_se_ratio") is not None:
-                            hac_flag = f" ⚠️ Autocorrelation Inflation (ρ = {conf_aud['hac_se_ratio']:.2f} > 1.25)" if conf_aud.get("is_hac_inflated") else f" (Robust to Serial Correlation, ρ = {conf_aud['hac_se_ratio']:.2f})"
-                            st.markdown(f"**Newey-West HAC Variance Ratio:** ρ_HAC = `{conf_aud['hac_se_ratio']:.2f}` (HAC SE = `{conf_aud.get('newey_west_hac_se', 0.0):.4f}`){hac_flag}")
-                        if conf_aud.get("aipw_discrepancy") is not None:
-                            aipw_flag = f" ⚠️ Selection Confounded (Δ = {conf_aud['aipw_discrepancy']:.1%})" if conf_aud.get("is_aipw_confounded") else f" (Robust Doubly Identified, Δ = {conf_aud['aipw_discrepancy']:.1%})"
-                            st.markdown(f"**AIPW Doubly Robust Treatment Effect:** τ_AIPW = `{conf_aud.get('aipw_treatment_effect', 0.0):.4f}` (Discrepancy Δ_AIPW = `{conf_aud['aipw_discrepancy']:.1%}`){aipw_flag}")
-                        if conf_aud.get("leamer_bound_min") is not None:
-                            leamer_flag = " ⚠️ Fragile (0 ∈ EBA)" if conf_aud.get("is_leamer_fragile") else " (Robust to Covariate Selection)"
-                            st.markdown(f"**Leamer Extreme Bounds Analysis (EBA):** β ∈ `[{conf_aud.get('leamer_bound_min', 0.0):.4f}, {conf_aud.get('leamer_bound_max', 0.0):.4f}]`{leamer_flag}")
-                        if conf_aud.get("dml_discrepancy") is not None:
-                            dml_flag = f" ⚠️ Confounded Causal Bias (Δ = {conf_aud['dml_discrepancy']:.1%})" if conf_aud.get("is_dml_confounded") else f" (Robust DML Identified, Δ = {conf_aud['dml_discrepancy']:.1%})"
-                            st.markdown(f"**Double Machine Learning (DML) Effect:** β_DML = `{conf_aud.get('dml_treatment_effect', 0.0):.4f}` (Discrepancy Δ_DML = `{conf_aud['dml_discrepancy']:.1%}`){dml_flag}")
-                        if conf_aud.get("cinelli_k_multiplier") is not None:
-                            cin_flag = " ⚠️ Fragile (k < 1.0x)" if conf_aud.get("is_cinelli_fragile") else " (Robust, k >= 1.0x)"
-                            st.markdown(f"**Cinelli Extreme Confounder Multiplier:** k = `{conf_aud['cinelli_k_multiplier']:.2f}x`{cin_flag}")
-                        if conf_aud.get("rubin_b_score") is not None:
-                            rub_flag = " ⚠️ Severe Covariate Imbalance (B ≥ 25% or R ∉ [0.5, 2.0])" if conf_aud.get("is_rubin_imbalanced") else " (Sufficient Balance)"
-                            st.markdown(f"**Rubin's Covariate Balance:** B = `{conf_aud['rubin_b_score']:.1f}%`, R = `{conf_aud.get('rubin_r_ratio', 0.0):.2f}`{rub_flag}")
-                        if conf_aud.get("brunner_munzel_p") is not None:
-                            bm_flag = " (Significant Relative Effect)" if conf_aud.get("has_brunner_munzel_effect") else " ⚠️ No Stochastic Effect (p ≥ 0.05)"
-                            st.markdown(f"**Brunner-Munzel Relative Effect:** W = `{conf_aud.get('brunner_munzel_w', 0.0):.2f}` (p = `{conf_aud.get('brunner_munzel_p', 0.0):.3e}`){bm_flag}")
-                        if conf_aud.get("smd_covariate_balance") is not None:
-                            smd_flag = " ⚠️ Severe Covariate Imbalance (SMD > 0.10 or D² > 0.25)" if conf_aud.get("is_smd_imbalanced") else " (Balanced Covariates)"
-                            st.markdown(f"**Rosenbaum-Rubin SMD & Mahalanobis:** SMD = `{conf_aud['smd_covariate_balance']:.3f}`, D² = `{conf_aud.get('mahalanobis_distance', 0.0):.3f}`{smd_flag}")
-                        if conf_aud.get("imbens_normalized_diff") is not None:
-                            imb_flag = " ⚠️ Positivity Deficit (Δ_Norm > 0.25)" if conf_aud.get("is_imbens_diff_excessive") else " (Adequate Support)"
-                            st.markdown(f"**Imbens-Rubin Normalized Diff:** Δ_Norm = `{conf_aud['imbens_normalized_diff']:.3f}`{imb_flag}")
-                        if conf_aud.get("austin_variance_ratio") is not None:
-                            aust_flag = " ⚠️ Severe Covariate Variance Imbalance (VR < 0.5 or > 2.0)" if conf_aud.get("is_austin_imbalanced") else " (Balanced Covariate Spread)"
-                            st.markdown(f"**Austin Covariate Variance Ratio:** VR = `{conf_aud.get('austin_variance_ratio', 0.0):.2f}`{aust_flag}")
-                        if conf_aud.get("stuart_prognostic_discrepancy") is not None:
-                            stuart_flag = " ⚠️ Severe Baseline Prognostic Disparity (Δ_prog > 0.25)" if conf_aud.get("is_prognostic_discrepant") else " (Similar Prognostic Profiles)"
-                            st.markdown(f"**Stuart Prognostic Score Discrepancy:** Δ_prog = `{conf_aud.get('stuart_prognostic_discrepancy', 0.0):.3f}`{stuart_flag}")
-                        if conf_aud.get("hansen_bowers_p") is not None:
-                            hb_flag = " ⚠️ Multivariate Imbalance (p < 0.05)" if conf_aud.get("is_hansen_bowers_imbalanced") else " (Omnibus Balance Confirmed)"
-                            st.markdown(f"**Hansen-Bowers Omnibus Balance:** χ² = `{conf_aud.get('hansen_bowers_chi2', 0.0):.2f}` (p = `{conf_aud.get('hansen_bowers_p', 0.0):.3e}`){hb_flag}")
-                        if conf_aud.get("caliper_discordance_rate") is not None:
-                            cal_flag = " ⚠️ Severe Caliper Discordance (> 15% off-support)" if conf_aud.get("is_caliper_discordant") else " (Adequate Support Overlap)"
-                            st.markdown(f"**Rosenbaum Caliper Discordance:** `{conf_aud.get('caliper_discordance_rate', 0.0):.1%}` (ε = `{conf_aud.get('caliper_threshold', 0.0):.3f}`){cal_flag}")
-                        if conf_aud.get("gps_balance_p") is not None:
-                            gps_flag = " ⚠️ Generalized Propensity Imbalance (p < 0.05)" if conf_aud.get("is_gps_imbalanced") else " (Generalized Propensity Balance Confirmed)"
-                            st.markdown(f"**Imai-van Dyk GPS Covariate Balance:** r_GPS = `{conf_aud.get('gps_balance_r', 0.0):.3f}` (t = `{conf_aud.get('gps_balance_t', 0.0):.2f}`, p = `{conf_aud.get('gps_balance_p', 0.0):.3e}`){gps_flag}")
-                        if conf_aud.get("austin_ks_p_value") is not None:
-                            ks_flag = " ⚠️ Distributional Imbalance (D_KS > 0.10, p < 0.05)" if conf_aud.get("is_austin_ks_imbalanced") else " (Satisfactory Distributional Overlap)"
-                            st.markdown(f"**Austin Kolmogorov-Smirnov Balance:** D_KS = `{conf_aud.get('austin_ks_stat', 0.0):.3f}` (p = `{conf_aud.get('austin_ks_p_value', 0.0):.3e}`){ks_flag}")
-                        if conf_aud.get("l1_multivariate_imbalance") is not None:
-                            l1_flag = " ⚠️ Severe Multivariate Imbalance (L1 > 0.25)" if conf_aud.get("is_l1_imbalanced") else " (Sufficient Common Support)"
-                            st.markdown(f"**Iacus-King-Porro L1 Imbalance:** L1 = `{conf_aud.get('l1_multivariate_imbalance', 0.0):.3f}`{l1_flag}")
-                        if conf_aud.get("rubin_parallelism_p") is not None:
-                            rp_flag = " ⚠️ Non-Parallel Surfaces / Effect Heterogeneity (p < 0.05)" if conf_aud.get("is_rubin_nonparallel") else " (Parallel Covariate Slopes)"
-                            st.markdown(f"**Rubin Surface Non-Parallelism:** F = `{conf_aud.get('rubin_parallelism_f', 0.0):.2f}` (p = `{conf_aud.get('rubin_parallelism_p', 0.0):.3e}`){rp_flag}")
-                        if conf_aud.get("eqq_mean_diff") is not None:
-                            eqq_flag = " ⚠️ Severe Quantile Imbalance (eQQ > 0.15)" if conf_aud.get("is_eqq_imbalanced") else " (Satisfactory Empirical Q-Q Overlap)"
-                            st.markdown(f"**Ho-Imai-King-Stuart eQQ Balance:** Mean Diff = `{conf_aud.get('eqq_mean_diff', 0.0):.3f}` (Max = `{conf_aud.get('eqq_max_diff', 0.0):.3f}`){eqq_flag}")
-                        if conf_aud.get("lin_interaction_p") is not None:
-                            lin_flag = " ⚠️ Agnostic Effect Heterogeneity (p < 0.05)" if conf_aud.get("is_lin_heterogeneous") else " (Homogeneous Covariate Slopes)"
-                            st.markdown(f"**Winston Lin Centered Interaction:** t = `{conf_aud.get('lin_interaction_t', 0.0):.2f}` (p = `{conf_aud.get('lin_interaction_p', 0.0):.3e}`){lin_flag}")
-                        if conf_aud.get("rr_variance_ratio") is not None:
-                            rr_flag = " ⚠️ Residual Variance Imbalance (VR outside [0.8, 1.25])" if conf_aud.get("is_rr_variance_imbalanced") else " (Balanced Second-Order Residual Variance)"
-                            st.markdown(f"**Rosenbaum-Rubin Residual Variance:** VR = `{conf_aud.get('rr_variance_ratio', 0.0):.2f}` (p = `{conf_aud.get('rr_variance_p', 0.0):.3e}`){rr_flag}")
-                        if conf_aud.get("iw_quadratic_diff") is not None:
-                            iw_flag = " ⚠️ Severe Quadratic Imbalance (Δ_Z² > 0.25)" if conf_aud.get("is_iw_quadratic_excessive") else " (Adequate Quadratic Support Overlap)"
-                            st.markdown(f"**Imbens-Wooldridge Quadratic Balance:** Δ_Z² = `{conf_aud.get('iw_quadratic_diff', 0.0):.3f}`{iw_flag}")
-                        if conf_aud.get("hodges_lehmann_p") is not None:
-                            hl_flag = " ⚠️ Covariate Location Shift (p < 0.05)" if conf_aud.get("is_hl_imbalanced") else " (Balanced Non-Parametric Location)"
-                            st.markdown(f"**Rosenbaum Hodges-Lehmann Shift:** Δ_HL = `{conf_aud.get('hodges_lehmann_shift', 0.0):.3f}` (Z = `{conf_aud.get('hodges_lehmann_z', 0.0):.2f}`, p = `{conf_aud.get('hodges_lehmann_p', 0.0):.3e}`){hl_flag}")
-                        if conf_aud.get("frank_rir_pct") is not None:
-                            rir_flag = f" ⚠️ Extreme Causal Fragility (< 15%, {conf_aud.get('frank_rir_count', 0)} cases)" if conf_aud.get("is_rir_fragile") else f" (Robust Replacement Buffer, {conf_aud.get('frank_rir_count', 0)} cases)"
-                            st.markdown(f"**Frank Robustness of Inference to Replacement (RIR):** RIR = `{conf_aud.get('frank_rir_pct', 0.0):.1f}%`{rir_flag}")
-                        if conf_aud.get("imbens_contour_q") is not None:
-                            imb_flag = " ⚠️ Sensitive to Weak Unmeasured Confounder (q < 0.05)" if conf_aud.get("is_imbens_sensitive") else " (Robust to Moderate Confounding)"
-                            st.markdown(f"**Imbens Sensitivity Contour:** q = `{conf_aud.get('imbens_contour_q', 0.0):.3f}` (p = `{conf_aud.get('imbens_contour_p', 0.0):.3e}`){imb_flag}")
-                        if conf_aud.get("austin_stuart_masd") is not None:
-                            masd_flag = " ⚠️ Residual IPTW Imbalance (MASD > 0.10)" if conf_aud.get("is_austin_stuart_imbalanced") else " (Balanced under IPTW)"
-                            st.markdown(f"**Austin-Stuart IPTW Balance:** MASD = `{conf_aud.get('austin_stuart_masd', 0.0):.3f}` (p = `{conf_aud.get('austin_stuart_p', 0.0):.3e}`){masd_flag}")
-                        if conf_aud.get("kallus_gamma_crit") is not None:
-                            kallus_flag = " ⚠️ Sensitive to Bounded Confounding (Γ_crit < 1.30)" if conf_aud.get("is_kallus_sensitive") else " (Minimax Robust, Γ_crit ≥ 1.30)"
-                            st.markdown(f"**Kallus Minimax Confounding Bounds:** Γ_crit = `{conf_aud.get('kallus_gamma_crit', 0.0):.2f}` (Bias_max = `{conf_aud.get('kallus_bias_max', 0.0):.3f}`, β ∈ `[{conf_aud.get('kallus_bound_low', 0.0):.3f}, {conf_aud.get('kallus_bound_high', 0.0):.3f}]`){kallus_flag}")
-                        if conf_aud.get("cbps_overid_p") is not None:
-                            cbps_flag = " ⚠️ Moment Balance Rejected (p < 0.05)" if conf_aud.get("is_cbps_rejected") else " (Exact Moment Balance Verified)"
-                            st.markdown(f"**Imai-Ratkovic CBPS Balance Test:** J = `{conf_aud.get('cbps_overid_j', 0.0):.2f}` (p = `{conf_aud.get('cbps_overid_p', 0.0):.3e}`){cbps_flag}")
-                        if conf_aud.get("rosenbaum_silber_delta_crit") is not None:
-                            silber_flag = " ⚠️ Fragile to Hidden Bias Amplification (Δ_crit < 2.0)" if conf_aud.get("is_silber_sensitive") else " (Robust to Bias Amplification, Δ_crit ≥ 2.0)"
-                            st.markdown(f"**Rosenbaum-Silber Hidden Bias Amplification:** Δ_crit = `{conf_aud.get('rosenbaum_silber_delta_crit', 0.0):.2f}` (at Λ = `{conf_aud.get('rosenbaum_silber_lambda', 2.0):.1f}`){silber_flag}")
-                        if conf_aud.get("fogarty_gamma_crit") is not None:
-                            fogarty_flag = " ⚠️ Sensitive to Studentized Confounding (Γ_crit < 1.30)" if conf_aud.get("is_fogarty_sensitive") else " (Studentized Robust, Γ_crit ≥ 1.30)"
-                            st.markdown(f"**Fogarty Studentized Sensitivity Bounds:** Γ_crit = `{conf_aud.get('fogarty_gamma_crit', 0.0):.2f}` (t_sens = `{conf_aud.get('fogarty_studentized_t', 0.0):.2f}`){fogarty_flag}")
-                        if conf_aud.get("rosenbaum_attr_gamma_crit") is not None:
-                            attr_flag = " ⚠️ Fragile to Attributable Hidden Bias (Γ_attr < 1.25)" if conf_aud.get("is_rosenbaum_attr_sensitive") else " (Robust Attributable Effect, Γ_attr ≥ 1.25)"
-                            st.markdown(f"**Rosenbaum Attributable Sensitivity:** Γ_attr = `{conf_aud.get('rosenbaum_attr_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_attr_p_upper', 0.0):.3e}`){attr_flag}")
-                        if conf_aud.get("zubizarreta_sbw_cv") is not None:
-                            sbw_flag = " ⚠️ Severe Balancing Weight Dispersion (CV > 1.50)" if conf_aud.get("is_zubizarreta_imbalanced") else " (Balanced Covariate Weight Stability)"
-                            st.markdown(f"**Zubizarreta Stable Balancing Weights:** CV_w = `{conf_aud.get('zubizarreta_sbw_cv', 0.0):.2f}` (Eff Sample = `{conf_aud.get('zubizarreta_eff_sample_pct', 0.0):.1f}%`){sbw_flag}")
-                        if conf_aud.get("rosenbaum_design_sensitivity_gamma") is not None:
-                            des_flag = " ⚠️ Fragile Asymptotic Design (Γ_tilde < 1.30)" if conf_aud.get("is_design_fragile") else " (Asymptotically Robust Design, Γ_tilde ≥ 1.30)"
-                            st.markdown(f"**Rosenbaum Design Sensitivity Bounds:** Γ_tilde = `{conf_aud.get('rosenbaum_design_sensitivity_gamma', 0.0):.2f}` (μ/σ = `{conf_aud.get('rosenbaum_standardized_effect_mu_sigma', 0.0):.2f}`){des_flag}")
-                        if conf_aud.get("hosman_hansen_holland_delta") is not None:
-                            hhh_flag = " ⚠️ Sensitive to Modest Partial Confounding (δ < 0.15)" if conf_aud.get("is_hosman_sensitive") else " (Robust to Partial Confounding, δ ≥ 0.15)"
-                            st.markdown(f"**Hosman-Hansen-Holland Sensitivity Relation:** δ_HHH = `{conf_aud.get('hosman_hansen_holland_delta', 0.0):.3f}` (scale = `{conf_aud.get('hosman_hansen_holland_scale', 0.0):.3f}`){hhh_flag}")
-                        if conf_aud.get("rosenbaum_ef_gamma_crit") is not None:
-                            ef_flag = " ⚠️ Sensitive to Dual Evidence Confounding (Γ_EF < 1.30)" if conf_aud.get("is_rosenbaum_ef_fragile") else " (Robust Dual Evidence Reinforcement, Γ_EF ≥ 1.30)"
-                            st.markdown(f"**Rosenbaum Evidence Factors Sensitivity:** Γ_EF = `{conf_aud.get('rosenbaum_ef_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_ef_p_upper', 0.0):.3e}`){ef_flag}")
-                        if conf_aud.get("ho_imai_convex_hull_overlap") is not None:
-                            hull_flag = " ⚠️ Support Deficit / Extrapolation-Prone (OH_Hull < 80%)" if conf_aud.get("is_ho_imai_deficient") else " (Robust Counterfactual Support, OH_Hull ≥ 80%)"
-                            st.markdown(f"**Ho-Imai-King-Stuart Convex Hull Overlap:** OH_Hull = `{conf_aud.get('ho_imai_convex_hull_overlap', 0.0):.1%}` (Trimming Required = `{conf_aud.get('ho_imai_trim_fraction', 0.0):.1%}`){hull_flag}")
-                        if conf_aud.get("rosenbaum_diff_gamma_crit") is not None:
-                            diff_flag = " ⚠️ Sensitive to Differential Selection Bias (Γ_Diff < 1.30)" if conf_aud.get("is_rosenbaum_diff_fragile") else " (Robust Differential Comparison, Γ_Diff ≥ 1.30)"
-                            st.markdown(f"**Rosenbaum Differential Sensitivity:** Γ_Diff = `{conf_aud.get('rosenbaum_diff_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_diff_p_upper', 0.0):.3e}`){diff_flag}")
-                        if conf_aud.get("bitler_gelbach_hoynes_disparity") is not None:
-                            bgh_flag = f" ⚠️ Severe Quantile Disparity / Rank Disruption (Divergence = {conf_aud.get('bitler_gelbach_hoynes_max_q_divergence', 0.0):.1%})" if conf_aud.get("is_bgh_heterogeneous") else " (Homogeneous Quantile Treatment Impact)"
-                            st.markdown(f"**Bitler-Gelbach-Hoynes Quantile Disparity:** Δ_BGH = `{conf_aud.get('bitler_gelbach_hoynes_disparity', 0.0):.3f}`{bgh_flag}")
-                        if conf_aud.get("rosenbaum_dual_gamma_crit") is not None:
-                            dual_flag = " ⚠️ Sensitive to Dual-Control Selection Bias (Γ_Dual < 1.30)" if conf_aud.get("is_rosenbaum_dual_fragile") else " (Robust Dual-Control Comparison, Γ_Dual ≥ 1.30)"
-                            st.markdown(f"**Rosenbaum Dual-Control Sensitivity:** Γ_Dual = `{conf_aud.get('rosenbaum_dual_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_dual_p_upper', 0.0):.3e}`){dual_flag}")
-                        if conf_aud.get("hainmueller_eb_disparity") is not None:
-                            eb_flag = f" ⚠️ Moment Imbalance Distortion (Effective N = {conf_aud.get('hainmueller_eff_sample_pct', 0.0):.1f}%)" if conf_aud.get("is_entropy_balanced_fragile") else " (Robust Entropy Calibration)"
-                            st.markdown(f"**Hainmueller Entropy Balancing:** Δ_EB = `{conf_aud.get('hainmueller_eb_disparity', 0.0):.1%}`{eb_flag}")
-                        if conf_aud.get("rosenbaum_cm_gamma_crit") is not None:
-                            cm_flag = " ⚠️ Sensitive to Cross-Match Hidden Bias (Γ_CM < 1.30)" if conf_aud.get("is_rosenbaum_cm_fragile") else " (Robust Cross-Match Sensitivity, Γ_CM ≥ 1.30)"
-                            st.markdown(f"**Rosenbaum Cross-Match Sensitivity:** Γ_CM = `{conf_aud.get('rosenbaum_cm_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_cm_p_upper', 0.0):.3e}`){cm_flag}")
-                        if conf_aud.get("athey_imbens_disparity") is not None:
-                            ai_flag = f" ⚠️ Severe Partitioning Causal Disparity (Δ_AI = {conf_aud.get('athey_imbens_disparity', 0.0):.1%})" if conf_aud.get("is_athey_imbens_heterogeneous") else " (Homogeneous Causal Tree Effects)"
-                            st.markdown(f"**Athey-Imbens Causal Disparity:** Δ_AI = `{conf_aud.get('athey_imbens_disparity', 0.0):.1%}` (Leaves: [`{conf_aud.get('athey_imbens_tau_min', 0.0):.3f}`, `{conf_aud.get('athey_imbens_tau_max', 0.0):.3f}`]){ai_flag}")
-                        if conf_aud.get("rosenbaum_huber_gamma_crit") is not None:
-                            rh_flag = " ⚠️ Sensitive to M-Estimator Hidden Bias (Γ_HUB < 1.25)" if conf_aud.get("is_rosenbaum_huber_fragile") else " (Robust Huber M-Sensitivity, Γ_HUB ≥ 1.25)"
-                            st.markdown(f"**Rosenbaum Dynamic Huber M-Statistic:** Γ_HUB = `{conf_aud.get('rosenbaum_huber_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_huber_p_upper', 0.0):.3e}`){rh_flag}")
-                        if conf_aud.get("imai_king_stuart_disparity") is not None:
-                            iks_flag = f" ⚠️ Severe Quintile Disparity (Δ_IKS = {conf_aud.get('imai_king_stuart_disparity', 0.0):.1%})" if conf_aud.get("is_imai_king_stuart_fragile") else " (Balanced Confounder Quintiles)"
-                            st.markdown(f"**Imai-King-Stuart Balance & Disparity:** Δ_IKS = `{conf_aud.get('imai_king_stuart_disparity', 0.0):.1%}` (SMD_peak = `{conf_aud.get('imai_king_stuart_balance_smd', 0.0):.3f}`){iks_flag}")
-                        if conf_aud.get("rosenbaum_adaptive_gamma_crit") is not None:
-                            adap_flag = " ⚠️ Sensitive to Adaptive Rank Hidden Bias (Γ_ADAP < 1.25)" if conf_aud.get("is_rosenbaum_adaptive_fragile") else " (Robust Adaptive Rank Sensitivity, Γ_ADAP ≥ 1.25)"
-                            st.markdown(f"**Rosenbaum Adaptive Rank Sensitivity:** Γ_ADAP = `{conf_aud.get('rosenbaum_adaptive_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_adaptive_p_upper', 0.0):.3e}`){adap_flag}")
-                        if conf_aud.get("abadie_imbens_disparity") is not None:
-                            aim_flag = f" ⚠️ Severe Matching Discrepancy & Bias (Δ_AIM = {conf_aud.get('abadie_imbens_disparity', 0.0):.1%})" if conf_aud.get("is_abadie_imbens_fragile") else " (Balanced Bias-Corrected Matching)"
-                            st.markdown(f"**Abadie-Imbens Bias-Corrected Disparity:** Δ_AIM = `{conf_aud.get('abadie_imbens_disparity', 0.0):.1%}` (B_AIM = `{conf_aud.get('abadie_imbens_balance_smd', 0.0):.3f}`){aim_flag}")
-                        if conf_aud.get("rosenbaum_caliper_gamma_crit") is not None:
-                            cal_flag = " ⚠️ Sensitive to Caliper-Matched Hidden Bias (Γ_CAL < 1.25)" if conf_aud.get("is_rosenbaum_caliper_fragile") else " (Robust Caliper Design Sensitivity, Γ_CAL ≥ 1.25)"
-                            st.markdown(f"**Rosenbaum Caliper-Matched Sensitivity:** Γ_CAL = `{conf_aud.get('rosenbaum_caliper_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_caliper_p_upper', 0.0):.3e}`){cal_flag}")
-                        if conf_aud.get("hajek_ipw_discrepancy") is not None:
-                            hajek_flag = f" ⚠️ Severe IPW Discrepancy (Δ_IPW = {conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%})" if conf_aud.get("is_hajek_ipw_fragile") else " (Balanced IPW Concordance)"
-                            st.markdown(f"**Hájek Normalized IPW Disparity:** Δ_IPW = `{conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%}` (τ_IPW = `{conf_aud.get('hajek_ipw_treatment_effect', 0.0):.4f}`){hajek_flag}")
-                        if conf_aud.get("rosenbaum_ttm_gamma_crit") is not None:
-                            ttm_flag = " ⚠️ Sensitive to Trimmed-Matching Hidden Bias (Γ_TTM < 1.25)" if conf_aud.get("is_rosenbaum_ttm_fragile") else " (Robust Trimmed-Matching Design Sensitivity, Γ_TTM ≥ 1.25)"
-                            st.markdown(f"**Rosenbaum Trimmed Matching Sensitivity:** Γ_TTM = `{conf_aud.get('rosenbaum_ttm_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_ttm_p_upper', 0.0):.3e}`){ttm_flag}")
-                        if conf_aud.get("hirano_imbens_ridder_discrepancy") is not None:
-                            hir_flag = f" ⚠️ Severe Spline IPW Disparity (Δ_HIR = {conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%})" if conf_aud.get("is_hirano_imbens_ridder_fragile") else " (Balanced Spline IPW Concordance)"
-                            st.markdown(f"**Hirano-Imbens-Ridder Spline IPW Disparity:** Δ_HIR = `{conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%}` (τ_HIR = `{conf_aud.get('hirano_imbens_ridder_tau', 0.0):.4f}`){hir_flag}")
-                        if conf_aud.get("rosenbaum_hl_gamma_crit") is not None:
-                            hl_flag = " ⚠️ Sensitive to Hodges-Lehmann Hidden Bias (Γ_HL < 1.25)" if conf_aud.get("is_rosenbaum_hl_fragile") else " (Robust Hodges-Lehmann Effect Bound, Γ_HL ≥ 1.25)"
-                            int_str = f"[{conf_aud.get('rosenbaum_hl_tau_min', 0.0):.4f}, {conf_aud.get('rosenbaum_hl_tau_max', 0.0):.4f}]"
-                            st.markdown(f"**Rosenbaum Hodges-Lehmann Sensitivity:** Γ_HL = `{conf_aud.get('rosenbaum_hl_gamma_crit', 0.0):.2f}` (interval = `{int_str}`){hl_flag}")
-                        if conf_aud.get("hernan_robins_msm_disparity") is not None:
-                            msm_flag = f" ⚠️ Severe Stabilized MSM Disparity (Δ_MSM = {conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%})" if conf_aud.get("is_hernan_robins_msm_fragile") else " (Balanced Stabilized MSM Concordance)"
-                            st.markdown(f"**Hernán-Robins Stabilized MSM Disparity:** Δ_MSM = `{conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%}` (τ_MSM = `{conf_aud.get('hernan_robins_msm_effect', 0.0):.4f}`){msm_flag}")
-                        if conf_aud.get("frank_itcv") is not None:
-                            itcv_flag = " ⚠️ ITCV Exceeded" if conf_aud.get("is_itcv_exceeded") else " (Below ITCV)"
-                            st.markdown(f"**Frank's ITCV Threshold:** ITCV = `{conf_aud['frank_itcv']:.3f}` (Impact = `{conf_aud.get('frank_observed_impact', 0.0):.3f}`){itcv_flag}")
-                        if conf_aud.get("akaike_model_weight") is not None:
-                            st.markdown(f"**Akaike Model Selection:** w_AIC = `{conf_aud['akaike_model_weight']:.3f}` (ΔAIC = `{conf_aud.get('akaike_delta_aic', 0.0):+.2f}`, ER = `{conf_aud.get('akaike_evidence_ratio', 0.0):.2f}`)")
-                        if conf_aud.get("top_confounder_vif") is not None:
-                            vif_flag = " ⚠️ High Collinearity" if conf_aud.get("is_collinear") else ""
-                            st.markdown(f"**Confounder VIF Collinearity:** `{conf_aud['top_confounder_vif']:.2f}`{vif_flag}")
-                        if conf_aud.get("robustness_value") is not None:
-                            rcrit_s = f" (R²crit = `{conf_aud.get('cinelli_hazlett_rcrit', 0.0):.2f}`)" if conf_aud.get("cinelli_hazlett_rcrit") is not None else ""
-                            st.markdown(f"**Cinelli-Hazlett Robustness Value:** RV_q=1 = `{conf_aud['robustness_value']:.2f}` (RV_α = `{conf_aud.get('robustness_value_alpha', 0.0):.2f}`){rcrit_s}")
-                        if conf_aud.get("cohens_f2") is not None:
-                            f2_flag = " ⚠️ Negligible" if conf_aud["cohens_f2"] < 0.02 else " (Substantial)"
-                            st.markdown(f"**Cohen's f² Partial Effect Size:** f² = `{conf_aud['cohens_f2']:.3f}`{f2_flag}")
-                        if conf_aud.get("sobel_p") is not None:
-                            st.markdown(f"**Sobel Mediation Test:** `p = {conf_aud['sobel_p']:.3e}` ({conf_aud.get('proportion_mediated', 0.0):.1f}% mediated by `{conf_aud.get('top_confounder')}`)")
-                        if conf_aud.get("bayes_factor_bf10") is not None:
-                            st.markdown(f"**Kass-Raftery Bayes Factor:** BF_10 = `{conf_aud['bayes_factor_bf10']:.2f}` (ΔBIC = `{conf_aud.get('bic_delta', 0.0):+.2f}`)")
-                        if conf_aud.get("ramsey_reset_p") is not None:
-                            res_flag = " ⚠️ Functional Misspecification" if conf_aud.get("is_reset_misspecified") else " (Well-Specified)"
-                            st.markdown(f"**Ramsey RESET Test:** F = `{conf_aud.get('ramsey_reset_f', 0.0):.2f}` (p = `{conf_aud['ramsey_reset_p']:.3e}`){res_flag}")
-                        if conf_aud.get("oster_delta") is not None:
-                            ost_flag = " (Robust to unobservables)" if abs(conf_aud["oster_delta"]) >= 1.0 else " ⚠️ Vulnerable"
-                            st.markdown(f"**Oster Selection Bound:** `δ* = {conf_aud['oster_delta']:.2f}`{ost_flag}")
+                        if st.checkbox("🔬 Show Detailed Statistical Diagnostics", value=False, key=f"diag_{claim['claim_id']}"):
+                            if simpsons.get("cmh_odds_ratio") is not None:
+                                st.markdown(f"**Cochran-Mantel-Haenszel Test:** Common OR = `{simpsons['cmh_odds_ratio']:.3f}` (p = `{simpsons.get('cmh_p_value', 0.0):.3e}`)")
+                            if simpsons.get("tarone_homogeneity_p") is not None:
+                                st.markdown(f"**Tarone Homogeneity Test:** `p = {simpsons['tarone_homogeneity_p']:.3e}` (χ² = `{simpsons.get('tarone_chi2', 0.0):.2f}`)")
+                            if simpsons.get("i_squared") is not None:
+                                st.markdown(f"**Higgins & Thompson I² Heterogeneity:** `{simpsons['i_squared']:.1f}%` (Cochran's Q = `{simpsons.get('cochrans_q', 0.0):.2f}`)")
+                            if simpsons.get("begg_funnel_p") is not None:
+                                st.markdown(f"**Begg & Mazumdar Funnel Test:** τ = `{simpsons.get('begg_funnel_tau', 0.0):.2f}` (p = `{simpsons['begg_funnel_p']:.3e}`)")
+                            if simpsons.get("e_value") is not None:
+                                st.markdown(f"**Causal Sensitivity E-Value:** `{simpsons['e_value']:.2f}`")
+                            if simpsons.get("tau_squared") is not None:
+                                st.markdown(f"**DerSimonian-Laird Heterogeneity Variance:** `τ² = {simpsons['tau_squared']:.4f}`")
+                            if simpsons.get("egger_test_p") is not None:
+                                eg_flag = " ⚠️ Asymmetric" if simpsons["egger_test_p"] < 0.05 else " (Symmetric)"
+                                st.markdown(f"**Egger Regression Test:** t = `{simpsons.get('egger_test_t', 0.0):.2f}` (p = `{simpsons['egger_test_p']:.3e}`){eg_flag}")
+                            if simpsons.get("trim_and_fill_k0") is not None and simpsons.get("trim_and_fill_k0", 0) > 0:
+                                st.markdown(f"**Duval-Tweedie Trim & Fill:** `{simpsons['trim_and_fill_k0']}` missing strata imputed (adjusted stat = `{simpsons.get('trim_and_fill_adjusted_stat', 0.0):.4f}`)")
+                            if simpsons.get("hausman_p") is not None:
+                                h_flag = " ⚠️ Inconsistent / Endogenous" if simpsons.get("is_hausman_inconsistent") else " (Consistent)"
+                                st.markdown(f"**Hausman Endogeneity Test:** H = `{simpsons.get('hausman_stat', 0.0):.2f}` (p = `{simpsons['hausman_p']:.3e}`){h_flag}")
+                            if simpsons.get("breslow_day_p") is not None:
+                                bd_flag = " ⚠️ Heterogeneous" if simpsons["breslow_day_p"] < 0.05 else " (Homogeneous)"
+                                st.markdown(f"**Breslow-Day Homogeneity Test:** χ² = `{simpsons.get('breslow_day_chi2', 0.0):.2f}` (p = `{simpsons['breslow_day_p']:.3e}`){bd_flag}")
+                            if simpsons.get("vuong_p") is not None:
+                                v_flag = " ⚠️ Stratification Significantly Favored" if simpsons.get("is_stratification_favored") else " (Equivalent)"
+                                st.markdown(f"**Vuong Model Selection Test:** z = `{simpsons.get('vuong_z', 0.0):.2f}` (p = `{simpsons['vuong_p']:.3e}`){v_flag}")
+                            if simpsons.get("higgins_h_squared") is not None and simpsons.get("higgins_h_squared") > 1.0:
+                                st.markdown(f"**Higgins H² Heterogeneity:** `{simpsons['higgins_h_squared']:.2f}` (Inflation Factor H = `{np.sqrt(simpsons['higgins_h_squared']):.2f}`)")
+                            if simpsons.get("galbraith_outlier_count", 0) > 0:
+                                st.markdown(f"**Galbraith Radial Outliers:** `{simpsons['galbraith_outlier_count']}` strata flagged (`{', '.join(simpsons.get('galbraith_outlier_subgroups', []))}`)")
+                            if simpsons.get("woolf_p") is not None:
+                                w_flag = " ⚠️ Heterogeneous" if simpsons.get("is_woolf_heterogeneous") else " (Homogeneous)"
+                                st.markdown(f"**Woolf Odds Ratio Heterogeneity Test:** χ² = `{simpsons.get('woolf_chi2', 0.0):.2f}` (p = `{simpsons['woolf_p']:.3e}`){w_flag}")
+                            if simpsons.get("freeman_tukey_p") is not None:
+                                ft_flag = " ⚠️ Heterogeneous" if simpsons.get("is_freeman_tukey_heterogeneous") else " (Homogeneous)"
+                                st.markdown(f"**Freeman-Tukey Double-Arcsine Homogeneity:** χ² = `{simpsons.get('freeman_tukey_chi2', 0.0):.2f}` (p = `{simpsons['freeman_tukey_p']:.3e}`){ft_flag}")
+                            if simpsons.get("kruskal_wallis_p") is not None:
+                                kw_flag = " ⚠️ Strata Shift" if simpsons.get("is_kruskal_heterogeneous") else " (Invariant Medians)"
+                                st.markdown(f"**Kruskal-Wallis Rank Heterogeneity:** H = `{simpsons.get('kruskal_wallis_h', 0.0):.2f}` (p = `{simpsons['kruskal_wallis_p']:.3e}`){kw_flag}")
+                            if simpsons.get("peto_p_value") is not None:
+                                peto_flag = " ⚠️ Heterogeneous" if simpsons.get("is_peto_heterogeneous") else " (Homogeneous)"
+                                st.markdown(f"**Peto Odds Ratio & Heterogeneity:** OR_Peto = `{simpsons.get('peto_odds_ratio', 0.0):.3f}` (Z = `{simpsons.get('peto_z_stat', 0.0):.2f}`, p = `{simpsons.get('peto_p_value', 0.0):.3e}; Q = {simpsons.get('peto_heterogeneity_q', 0.0):.2f}`, p_het = `{simpsons.get('peto_heterogeneity_p', 0.0):.3e}`){peto_flag}")
+                            if simpsons.get("fligner_killeen_p") is not None:
+                                flig_flag = " ⚠️ Heterogeneous Variances" if simpsons.get("is_fligner_heterogeneous") else " (Homoscedastic Strata)"
+                                st.markdown(f"**Fligner-Killeen Variance Homogeneity:** χ² = `{simpsons.get('fligner_killeen_stat', 0.0):.2f}` (p = `{simpsons.get('fligner_killeen_p', 0.0):.3e}`){flig_flag}")
+                            if simpsons.get("harbord_p_value") is not None:
+                                harb_flag = " ⚠️ Funnel Asymmetry (p < 0.05)" if simpsons.get("is_harbord_asymmetric") else " (Symmetric Strata)"
+                                st.markdown(f"**Harbord Modified Score Asymmetry:** t = `{simpsons.get('harbord_t_stat', 0.0):.2f}` (p = `{simpsons.get('harbord_p_value', 0.0):.3e}`){harb_flag}")
+                            if simpsons.get("brown_forsythe_p") is not None:
+                                bf_flag = " ⚠️ Heterogeneous Variances" if simpsons.get("is_brown_forsythe_heterogeneous") else " (Homoscedastic Strata)"
+                                st.markdown(f"**Brown-Forsythe Scale Homogeneity:** W = `{simpsons.get('brown_forsythe_stat', 0.0):.2f}` (p = `{simpsons.get('brown_forsythe_p', 0.0):.3e}`){bf_flag}")
+                            if simpsons.get("peters_test_p") is not None:
+                                peters_flag = " ⚠️ Funnel Asymmetry (p < 0.05)" if simpsons.get("is_peters_asymmetric") else " (Symmetric Strata)"
+                                st.markdown(f"**Peters Regression Asymmetry Test:** t = `{simpsons.get('peters_test_t', 0.0):.2f}` (p = `{simpsons.get('peters_test_p', 0.0):.3e}`){peters_flag}")
+                            if simpsons.get("kish_design_effect") is not None:
+                                vr_flag = " (Variance Reduction)" if simpsons.get("stratified_variance_ratio", 1.0) < 1.0 else " (Variance Inflation)"
+                                st.markdown(f"**Kish Stratification Design Effect:** D_Kish = `{simpsons.get('kish_design_effect', 0.0):.2f}` (Var Ratio = `{simpsons.get('stratified_variance_ratio', 0.0):.2f}`{vr_flag})")
+                            if simpsons.get("rucker_test_p") is not None:
+                                ruck_flag = " ⚠️ Arcsine Funnel Asymmetry (p < 0.05)" if simpsons.get("is_rucker_asymmetric") else " (Symmetric Strata Precision)"
+                                st.markdown(f"**Rücker Arcsine Asymmetry Test:** t = `{simpsons.get('rucker_test_t', 0.0):.2f}` (p = `{simpsons.get('rucker_test_p', 0.0):.3e}`){ruck_flag}")
+                            if simpsons.get("levene_p") is not None:
+                                lev_flag = " ⚠️ Unequal Scale Spread (p < 0.05)" if simpsons.get("is_levene_heterogeneous") else " (Homoscedastic Strata Spread)"
+                                st.markdown(f"**Levene Scale Homogeneity:** W = `{simpsons.get('levene_stat', 0.0):.2f}` (p = `{simpsons.get('levene_p', 0.0):.3e}`){lev_flag}")
+                            if simpsons.get("macaskill_test_p") is not None:
+                                mac_flag = " ⚠️ Funnel Asymmetry / Small Strata Bias (p < 0.05)" if simpsons.get("is_macaskill_asymmetric") else " (Symmetric Strata Precision)"
+                                st.markdown(f"**Macaskill Weighted Funnel Asymmetry:** t = `{simpsons.get('macaskill_test_t', 0.0):.2f}` (p = `{simpsons.get('macaskill_test_p', 0.0):.3e}`){mac_flag}")
+                            if simpsons.get("bartlett_p") is not None:
+                                bart_flag = " ⚠️ Unequal Scale Spread (p < 0.05)" if simpsons.get("is_bartlett_heterogeneous") else " (Homoscedastic Strata Spread)"
+                                st.markdown(f"**Bartlett Scale Homogeneity:** B = `{simpsons.get('bartlett_stat', 0.0):.2f}` (p = `{simpsons.get('bartlett_p', 0.0):.3e}`){bart_flag}")
+                            if simpsons.get("deeks_test_p") is not None:
+                                deeks_flag = " ⚠️ DOR Funnel Asymmetry (p < 0.05)" if simpsons.get("is_deeks_asymmetric") else " (Symmetric DOR Precision)"
+                                st.markdown(f"**Deeks DOR Funnel Asymmetry:** t = `{simpsons.get('deeks_test_t', 0.0):.2f}` (p = `{simpsons.get('deeks_test_p', 0.0):.3e}`){deeks_flag}")
+                            if simpsons.get("mood_p_value") is not None:
+                                mood_flag = " ⚠️ Unequal Rank Dispersion (p < 0.05)" if simpsons.get("is_mood_heterogeneous") else " (Homoscedastic Median Spread)"
+                                st.markdown(f"**Mood Median-Rank Scale Dispersion:** Z = `{simpsons.get('mood_stat_z', 0.0):.2f}` (p = `{simpsons.get('mood_p_value', 0.0):.3e}`){mood_flag}")
+                            if simpsons.get("thompson_sharp_p") is not None:
+                                ts_flag = " ⚠️ Random-Effects Funnel Asymmetry (p < 0.05)" if simpsons.get("is_thompson_asymmetric") else " (Symmetric RE Precision)"
+                                st.markdown(f"**Thompson-Sharp Funnel Test:** t = `{simpsons.get('thompson_sharp_t', 0.0):.2f}` (p = `{simpsons.get('thompson_sharp_p', 0.0):.3e}`){ts_flag}")
+                            if simpsons.get("ansari_bradley_p") is not None:
+                                ab_flag = " ⚠️ Unequal Rank-Sum Dispersion (p < 0.05)" if simpsons.get("is_ansari_heterogeneous") else " (Homogeneous Scale Spread)"
+                                st.markdown(f"**Ansari-Bradley Scale Dispersion:** W = `{simpsons.get('ansari_bradley_stat', 0.0):.2f}` (p = `{simpsons.get('ansari_bradley_p', 0.0):.3e}`){ab_flag}")
+                            if simpsons.get("moreno_test_p") is not None:
+                                moreno_flag = " ⚠️ Variance-Dependent Funnel Asymmetry (p < 0.05)" if simpsons.get("is_moreno_asymmetric") else " (Symmetric Precision)"
+                                st.markdown(f"**Moreno Funnel Asymmetry Test:** t = `{simpsons.get('moreno_test_t', 0.0):.2f}` (p = `{simpsons.get('moreno_test_p', 0.0):.3e}`){moreno_flag}")
+                            if simpsons.get("siegel_tukey_p") is not None:
+                                st_flag = " ⚠️ Unequal Rank Extremes Dispersion (p < 0.05)" if simpsons.get("is_siegel_tukey_heterogeneous") else " (Equidispersed Extremes)"
+                                st.markdown(f"**Siegel-Tukey Rank Extremes Scale:** W = `{simpsons.get('siegel_tukey_stat', 0.0):.2f}` (p = `{simpsons.get('siegel_tukey_p', 0.0):.3e}`){st_flag}")
+                            if simpsons.get("sterne_test_p") is not None:
+                                sterne_flag = " ⚠️ Standard-Error Funnel Asymmetry (p < 0.05)" if simpsons.get("is_sterne_asymmetric") else " (Symmetric SE Precision)"
+                                st.markdown(f"**Sterne-Egger Funnel Asymmetry:** t = `{simpsons.get('sterne_test_t', 0.0):.2f}` (p = `{simpsons.get('sterne_test_p', 0.0):.3e}`){sterne_flag}")
+                            if simpsons.get("klotz_scale_p") is not None:
+                                klotz_flag = " ⚠️ Unequal Normal Scores Scale (p < 0.05)" if simpsons.get("is_klotz_heterogeneous") else " (Equidispersed Normal Scores)"
+                                st.markdown(f"**Klotz Normal Scores Scale:** Z = `{simpsons.get('klotz_scale_stat', 0.0):.2f}` (p = `{simpsons.get('klotz_scale_p', 0.0):.3e}`){klotz_flag}")
+                            if simpsons.get("lfk_index") is not None:
+                                lfk_flag = " ⚠️ Major Funnel Asymmetry (|LFK| > 2.0)" if simpsons.get("is_lfk_asymmetric") else " (Symmetric Precision)"
+                                st.markdown(f"**LFK Funnel Asymmetry Index:** LFK = `{simpsons['lfk_index']:.2f}`{lfk_flag}")
+                            if simpsons.get("conover_p_value") is not None:
+                                con_flag = " ⚠️ Unequal Scale Dispersion (p < 0.05)" if simpsons.get("is_conover_heterogeneous") else " (Equidispersed Squared Ranks)"
+                                st.markdown(f"**Conover Squared Ranks Scale:** Z = `{simpsons.get('conover_stat_z', 0.0):.2f}` (p = `{simpsons.get('conover_p_value', 0.0):.3e}`){con_flag}")
+                            if simpsons.get("pet_test_p") is not None:
+                                pet_flag = " ⚠️ Small-Stratum Reporting Bias (p < 0.05)" if simpsons.get("is_pet_asymmetric") else " (Symmetric Precision Limit)"
+                                st.markdown(f"**PET-PEESE Meta-Regression:** t_PET = `{simpsons.get('pet_test_t', 0.0):.2f}` (p = `{simpsons.get('pet_test_p', 0.0):.3e}`), t_PEESE = `{simpsons.get('peese_test_t', 0.0):.2f}`{pet_flag}")
+                            if simpsons.get("sukhatme_p_value") is not None:
+                                sukh_flag = " ⚠️ Unequal Scale Dispersion (p < 0.05)" if simpsons.get("is_sukhatme_heterogeneous") else " (Homogeneous Scale Spread)"
+                                st.markdown(f"**Sukhatme Rank Dispersion Scale:** Z = `{simpsons.get('sukhatme_stat_z', 0.0):.2f}` (p = `{simpsons.get('sukhatme_p_value', 0.0):.3e}`){sukh_flag}")
+                            if simpsons.get("tang_test_p") is not None:
+                                tang_flag = " ⚠️ Small-Study Reporting Bias (p < 0.05)" if simpsons.get("is_tang_asymmetric") else " (Symmetric Precision Limit)"
+                                st.markdown(f"**Tang-Liu Funnel Asymmetry:** t = `{simpsons.get('tang_test_t', 0.0):.2f}` (p = `{simpsons.get('tang_test_p', 0.0):.3e}`){tang_flag}")
+                            if simpsons.get("capon_p_value") is not None:
+                                capon_flag = " ⚠️ LMP Normal Order Scale Dispersion (p < 0.05)" if simpsons.get("is_capon_heterogeneous") else " (Homogeneous Normal Order Spread)"
+                                st.markdown(f"**Capon Normal Scores Scale:** Z = `{simpsons.get('capon_stat_z', 0.0):.2f}` (p = `{simpsons.get('capon_p_value', 0.0):.3e}`){capon_flag}")
+                            if simpsons.get("pustejovsky_test_p") is not None:
+                                pust_flag = " ⚠️ Variance-Stabilized Asymmetry (p < 0.05)" if simpsons.get("is_pustejovsky_asymmetric") else " (Symmetric Precision Limit)"
+                                st.markdown(f"**Pustejovsky-Rodgers Funnel Asymmetry:** t = `{simpsons.get('pustejovsky_test_t', 0.0):.2f}` (p = `{simpsons.get('pustejovsky_test_p', 0.0):.3e}`){pust_flag}")
+                            if simpsons.get("moses_stat_p") is not None:
+                                moses_flag = " ⚠️ Sub-Sample Scale Dispersion (p < 0.05)" if simpsons.get("is_moses_heterogeneous") else " (Homogeneous Sub-Sample Spread)"
+                                st.markdown(f"**Moses Sub-Sample Scale:** U = `{simpsons.get('moses_stat_u', 0.0):.1f}` (p = `{simpsons.get('moses_stat_p', 0.0):.3e}`){moses_flag}")
+                            if simpsons.get("schwarzer_test_p") is not None:
+                                schw_flag = " ⚠️ Arcsine Funnel Asymmetry (p < 0.05)" if simpsons.get("is_schwarzer_asymmetric") else " (Symmetric Arcsine Precision)"
+                                st.markdown(f"**Schwarzer Arcsine Funnel Asymmetry:** t = `{simpsons.get('schwarzer_test_t', 0.0):.2f}` (p = `{simpsons.get('schwarzer_test_p', 0.0):.3e}`){schw_flag}")
+                            if simpsons.get("westenberg_stat_p") is not None:
+                                west_flag = " ⚠️ IQR Scale Dispersion (p < 0.05)" if simpsons.get("is_westenberg_heterogeneous") else " (Homogeneous IQR Spread)"
+                                st.markdown(f"**Westenberg IQR Scale:** Z = `{simpsons.get('westenberg_stat_z', 0.0):.2f}` (p = `{simpsons.get('westenberg_stat_p', 0.0):.3e}`){west_flag}")
+                            if simpsons.get("tes_p_value") is not None:
+                                tes_flag = " ⚠️ Excess Significance Detected (p < 0.05)" if simpsons.get("is_tes_excessive") else " (Expected Statistical Discovery Power)"
+                                st.markdown(f"**Ioannidis-Trikalinos TES Excess Test:** A = `{simpsons.get('tes_excess_ratio', 0.0):.2f}` (χ² = `{simpsons.get('tes_chi2', 0.0):.2f}`, p = `{simpsons.get('tes_p_value', 0.0):.3e}`){tes_flag}")
+                            if simpsons.get("obrien_stat_f") is not None:
+                                ob_flag = " ⚠️ Scale Dispersion Heterogeneity (p < 0.05)" if simpsons.get("is_obrien_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**O'Brien Homogeneity of Variance:** F = `{simpsons.get('obrien_stat_f', 0.0):.2f}` (p = `{simpsons.get('obrien_p_value', 0.0):.3e}`){ob_flag}")
+                            if simpsons.get("copas_test_p") is not None:
+                                copas_flag = " ⚠️ Selection Bias / Funnel Asymmetry (p < 0.05)" if simpsons.get("is_copas_asymmetric") else " (Unbiased Stratum Precision)"
+                                st.markdown(f"**Copas Selection Asymmetry:** t = `{simpsons.get('copas_test_t', 0.0):.2f}` (p = `{simpsons.get('copas_test_p', 0.0):.3e}`){copas_flag}")
+                            if simpsons.get("cochran_c_p") is not None:
+                                cochran_flag = " ⚠️ Disproportionate Variance Outlier (p < 0.05)" if simpsons.get("is_cochran_c_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Cochran's C Variance Test:** C = `{simpsons.get('cochran_c_stat', 0.0):.3f}` (p = `{simpsons.get('cochran_c_p', 0.0):.3e}`){cochran_flag}")
+                            if simpsons.get("gail_simon_p") is not None:
+                                gs_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_gail_simon_reversal") else " (Quantitative Interaction / Uniform Sign)"
+                                st.markdown(f"**Gail-Simon Qualitative Interaction Test:** s_GS = `{simpsons.get('gail_simon_stat', 0.0):.2f}` (p = `{simpsons.get('gail_simon_p', 0.0):.3e}`){gs_flag}")
+                            if simpsons.get("hartley_fmax_p") is not None:
+                                hartley_flag = " ⚠️ Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_hartley_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Hartley F_max Variance Ratio:** F_max = `{simpsons.get('hartley_fmax_stat', 0.0):.2f}` (p = `{simpsons.get('hartley_fmax_p', 0.0):.3e}`){hartley_flag}")
+                            if simpsons.get("piantadosi_byar_green_p") is not None:
+                                pbg_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_pbg_reversal") else " (Uniform Direction / Monotone)"
+                                st.markdown(f"**Piantadosi-Byar-Green Likelihood-Ratio Interaction:** s_PBG = `{simpsons.get('piantadosi_byar_green_stat', 0.0):.2f}` (p = `{simpsons.get('piantadosi_byar_green_p', 0.0):.3e}`){pbg_flag}")
+                            if simpsons.get("layard_p_value") is not None:
+                                layard_flag = " ⚠️ Kurtosis-Robust Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_layard_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Layard Kurtosis-Robust Variance Test:** L = `{simpsons.get('layard_stat_l', 0.0):.2f}` (p = `{simpsons.get('layard_p_value', 0.0):.3e}`){layard_flag}")
+                            if simpsons.get("pan_score_p") is not None:
+                                pan_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_pan_reversal") else " (Uniform Direction / Monotone)"
+                                st.markdown(f"**Pan Directional Qualitative Score Test:** S_Pan = `{simpsons.get('pan_score_stat', 0.0):.2f}` (p = `{simpsons.get('pan_score_p', 0.0):.3e}`){pan_flag}")
+                            if simpsons.get("samiuddin_p_value") is not None:
+                                sam_flag = " ⚠️ Kurtosis-Adjusted Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_samiuddin_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Samiuddin-Atiqullah Scale Homogeneity:** F_Sam = `{simpsons.get('samiuddin_stat_f', 0.0):.2f}` (p = `{simpsons.get('samiuddin_p_value', 0.0):.3e}`){sam_flag}")
+                            if simpsons.get("silvapulle_sen_p") is not None:
+                                silva_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_silvapulle_reversal") else " (Uniform Direction / Concordant)"
+                                st.markdown(f"**Silvapulle-Sen Likelihood-Ratio Inversion:** S_SS = `{simpsons.get('silvapulle_sen_stat', 0.0):.2f}` (p = `{simpsons.get('silvapulle_sen_p', 0.0):.3e}`){silva_flag}")
+                            if simpsons.get("miller_jackknife_p_value") is not None:
+                                miller_flag = " ⚠️ Distribution-Free Stratum Variance Heterogeneity (p < 0.05)" if simpsons.get("is_miller_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Miller Jackknife Variance Homogeneity:** F_Miller = `{simpsons.get('miller_jackknife_stat_f', 0.0):.2f}` (p = `{simpsons.get('miller_jackknife_p_value', 0.0):.3e}`){miller_flag}")
+                            if simpsons.get("berger_p_value") is not None:
+                                berger_flag = " ⚠️ Qualitative Reversal Proven (p < 0.05)" if simpsons.get("is_berger_reversal") else " (Uniform Direction / Concordant)"
+                                st.markdown(f"**Berger Intersection-Union Test:** Z_Berger = `{simpsons.get('berger_stat_z', 0.0):.2f}` (p = `{simpsons.get('berger_p_value', 0.0):.3e}`){berger_flag}")
+                            if simpsons.get("shoemaker_p_value") is not None:
+                                shoe_flag = " ⚠️ Kurtosis-Adjusted Scale Heterogeneity (p < 0.05)" if simpsons.get("is_shoemaker_heterogeneous") else " (Homogeneous Stratum Scales)"
+                                st.markdown(f"**Shoemaker Kurtosis-Adjusted Scale:** Z_Shoe = `{simpsons.get('shoemaker_stat_z', 0.0):.2f}` (p = `{simpsons.get('shoemaker_p_value', 0.0):.3e}`){shoe_flag}")
+                            if simpsons.get("demets_simon_p_value") is not None:
+                                ds_flag = " ⚠️ Qualitative Cross-Over Reversal Proven (p < 0.05)" if simpsons.get("is_demets_simon_reversal") else " (Concordant Direction)"
+                                st.markdown(f"**DeMets-Simon Qualitative Interaction:** Q_DS = `{simpsons.get('demets_simon_stat_q', 0.0):.2f}` (p = `{simpsons.get('demets_simon_p_value', 0.0):.3e}`){ds_flag}")
+                            if simpsons.get("box_andersen_p_value") is not None:
+                                ba_flag = " ⚠️ Kurtosis-Robust Scale Heterogeneity (p < 0.05)" if simpsons.get("is_box_andersen_heterogeneous") else " (Homogeneous Stratum Dispersion)"
+                                st.markdown(f"**Box-Andersen Kurtosis Scale:** M_BA = `{simpsons.get('box_andersen_stat_m', 0.0):.2f}` (p = `{simpsons.get('box_andersen_p_value', 0.0):.3e}`){ba_flag}")
+                            if simpsons.get("pocock_hughes_lee_p_value") is not None:
+                                phl_flag = " ⚠️ Qualitative Cross-Over Reversal Proven (p < 0.05)" if simpsons.get("is_pocock_reversal") else " (Concordant Direction)"
+                                st.markdown(f"**Pocock-Hughes-Lee Qualitative Interaction:** Q_PHL = `{simpsons.get('pocock_hughes_lee_stat_q', 0.0):.2f}` (p = `{simpsons.get('pocock_hughes_lee_p_value', 0.0):.3e}`){phl_flag}")
+                            if simpsons.get("overall_woodward_p_value") is not None:
+                                ow_flag = " ⚠️ Kurtosis-Robust Scale Heterogeneity (p < 0.05)" if simpsons.get("is_overall_woodward_heterogeneous") else " (Homogeneous Stratum Dispersion)"
+                                st.markdown(f"**Overall-Woodward Modified Variance:** F_OW = `{simpsons.get('overall_woodward_stat_f', 0.0):.2f}` (p = `{simpsons.get('overall_woodward_p_value', 0.0):.3e}`){ow_flag}")
+                            if simpsons.get("crainiceanu_ruppert_p_value") is not None:
+                                cr_flag = " ⚠️ Random Subgroup Effect Variance Proven (p < 0.05)" if simpsons.get("is_crainiceanu_heterogeneous") else " (Homogeneous Subgroup Effects)"
+                                st.markdown(f"**Crainiceanu-Ruppert RLRT Heterogeneity:** RLRT = `{simpsons.get('crainiceanu_ruppert_stat_rlrt', 0.0):.2f}` (p = `{simpsons.get('crainiceanu_ruppert_p_value', 0.0):.3e}`){cr_flag}")
+                            if simpsons.get("lim_loh_p_value") is not None:
+                                ll_flag = " ⚠️ Robust Median-Centered Scale Heterogeneity (p < 0.05)" if simpsons.get("is_lim_loh_heterogeneous") else " (Homogeneous Stratum Scale)"
+                                st.markdown(f"**Lim-Loh Robust Variance Ratio:** W_LL = `{simpsons.get('lim_loh_stat_w', 0.0):.2f}` (p = `{simpsons.get('lim_loh_p_value', 0.0):.3e}`){ll_flag}")
+                            if simpsons.get("verbeke_molenberghs_p_value") is not None:
+                                vm_flag = " ⚠️ Random Subgroup Effect Variance Proven (p < 0.05)" if simpsons.get("is_verbeke_heterogeneous") else " (Homogeneous Subgroup Slopes)"
+                                st.markdown(f"**Verbeke-Molenberghs Score Test:** S_VM = `{simpsons.get('verbeke_molenberghs_stat_s', 0.0):.2f}` (p = `{simpsons.get('verbeke_molenberghs_p_value', 0.0):.3e}`){vm_flag}")
+                            if simpsons.get("conover_johnson_p_value") is not None:
+                                cj_flag = " ⚠️ Scale Dispersion Heterogeneity (p < 0.05)" if simpsons.get("is_conover_johnson_heterogeneous") else " (Homogeneous Subgroup Scale)"
+                                st.markdown(f"**Conover-Johnson Squared Ranks Test:** T_CJJ = `{simpsons.get('conover_johnson_stat_t', 0.0):.2f}` (p = `{simpsons.get('conover_johnson_p_value', 0.0):.3e}`){cj_flag}")
+                            if simpsons.get("hirotsu_p_value") is not None:
+                                hir_flag = " ⚠️ Ordered Subgroup Trend Heterogeneity (p < 0.05)" if simpsons.get("is_hirotsu_heterogeneous") else " (Concordant Subgroup Trends)"
+                                st.markdown(f"**Hirotsu Cumulative Chi-Squared Test:** S*_HIR = `{simpsons.get('hirotsu_stat_s', 0.0):.2f}` (p = `{simpsons.get('hirotsu_p_value', 0.0):.3e}`){hir_flag}")
+                            if simpsons.get("bartlett_kendall_p_value") is not None:
+                                bk_flag = " ⚠️ Stratum Log-Scale Heterogeneity (p < 0.05)" if simpsons.get("is_bartlett_kendall_heterogeneous") else " (Homogeneous Stratum Dispersion)"
+                                st.markdown(f"**Bartlett-Kendall Log-Variance Test:** T_BK = `{simpsons.get('bartlett_kendall_stat_t', 0.0):.2f}` (p = `{simpsons.get('bartlett_kendall_p_value', 0.0):.3e}`){bk_flag}")
+                            if simpsons.get("anderson_darling_p_value") is not None:
+                                ad_flag = " ⚠️ Distributional Stratum Divergence (p < 0.05)" if simpsons.get("is_anderson_darling_heterogeneous") else " (Homogeneous Stratum Distributions)"
+                                st.markdown(f"**Pettitt-Anderson-Darling Heterogeneity:** A²_AD = `{simpsons.get('anderson_darling_stat_a2', 0.0):.2f}` (p = `{simpsons.get('anderson_darling_p_value', 0.0):.3e}`){ad_flag}")
+                            if simpsons.get("box_m_p_value") is not None:
+                                bm_flag = " ⚠️ Likelihood-Ratio Scale Heterogeneity (p < 0.05)" if simpsons.get("is_box_m_heterogeneous") else " (Homogeneous Stratum Variances)"
+                                st.markdown(f"**Box's M Variance Homogeneity:** M_BOX = `{simpsons.get('box_m_stat', 0.0):.2f}` (p = `{simpsons.get('box_m_p_value', 0.0):.3e}`){bm_flag}")
+                            if simpsons.get("bohning_p_value") is not None:
+                                boh_flag = " ⚠️ Unobserved Mixture Stratum Heterogeneity (p < 0.05)" if simpsons.get("is_bohning_heterogeneous") else " (Homogeneous Stratum Effects)"
+                                st.markdown(f"**Böhning Profile Likelihood Score:** T_BOH = `{simpsons.get('bohning_stat_t', 0.0):.2f}` (p = `{simpsons.get('bohning_p_value', 0.0):.3e}`){boh_flag}")
+                            if simpsons.get("obrien_transform_p") is not None:
+                                ob_flag = " ⚠️ Robust Transform Scale Heterogeneity (p < 0.05)" if simpsons.get("is_obrien_transform_heterogeneous") else " (Homogeneous Transform Scale)"
+                                st.markdown(f"**O'Brien Generalized Transform Scale Test:** F_OB = `{simpsons.get('obrien_transform_f', 0.0):.2f}` (p = `{simpsons.get('obrien_transform_p', 0.0):.3e}`){ob_flag}")
+                            if simpsons.get("scholz_stephens_p_value") is not None:
+                                ss_flag = " ⚠️ Distributional Stratum Divergence (p < 0.05)" if simpsons.get("is_scholz_stephens_heterogeneous") else " (Homogeneous Stratum Distributions)"
+                                st.markdown(f"**Scholz-Stephens Anderson-Darling Heterogeneity:** A²_kN = `{simpsons.get('scholz_stephens_stat_t', 0.0):.2f}` (p = `{simpsons.get('scholz_stephens_p_value', 0.0):.3e}`){ss_flag}")
+                            if simpsons.get("welch_anova_p_value") is not None:
+                                welch_flag = " ⚠️ Heteroscedastic Stratum Mean Shifts (p < 0.05)" if simpsons.get("is_welch_anova_heterogeneous") else " (Homogeneous Stratum Means)"
+                                st.markdown(f"**Welch Heteroscedastic ANOVA:** W = `{simpsons.get('welch_anova_f_stat', 0.0):.2f}` (p = `{simpsons.get('welch_anova_p_value', 0.0):.3e}`){welch_flag}")
 
-                        stab_aud = audit.get("stability_audit", {})
-                        if stab_aud.get("sign_invariance_prob") is not None:
-                            st.markdown(f"**Sign Invariance Probability:** `P(sign) = {stab_aud['sign_invariance_prob']:.1%}`")
-                        if stab_aud.get("max_cooks_distance") is not None and stab_aud.get("max_cooks_distance", 0) > 0:
-                            st.markdown(f"**Cook's Distance Influence:** Max `D_i = {stab_aud['max_cooks_distance']:.3f}` ({stab_aud.get('cooks_outlier_count', 0)} points > 4/n, shift = `{stab_aud.get('cooks_statistic_shift', 0.0):.4f}`)")
-                        if stab_aud.get("max_dffits") is not None and stab_aud.get("max_dffits", 0) > 0:
-                            st.markdown(f"**DFFITS Regression Influence:** Max |DFFITS| = `{stab_aud['max_dffits']:.3f}` ({stab_aud.get('dffits_outlier_count', 0)} points > 2√(p/n))")
-                        if stab_aud.get("max_dfbetas") is not None and stab_aud.get("max_dfbetas", 0) > 0:
-                            st.markdown(f"**DFBETAS Slope Influence:** Max |DFBETAS| = `{stab_aud['max_dfbetas']:.3f}` ({stab_aud.get('dfbetas_outlier_count', 0)} points > 2/√n)")
-                        if stab_aud.get("permutation_p_value") is not None:
-                            st.markdown(f"**Permutation Shuffle Test:** `p_perm = {stab_aud['permutation_p_value']:.3e}`")
-                        if stab_aud.get("breusch_pagan_p") is not None:
-                            bp_flag = " ⚠️ Heteroscedastic" if stab_aud.get("is_heteroscedastic") else " (Homoscedastic)"
-                            st.markdown(f"**Breusch-Pagan Test:** LM = `{stab_aud.get('breusch_pagan_lm', 0.0):.2f}` (p = `{stab_aud['breusch_pagan_p']:.3e}`){bp_flag}")
-                        if stab_aud.get("hc3_robust_p") is not None:
-                            hc3_flag = " ⚠️ Significance Lost" if stab_aud.get("hc3_significance_lost") else " (Robust)"
-                            st.markdown(f"**MacKinnon-White HC3 Robust Standard Error:** SE_HC3 = `{stab_aud.get('hc3_robust_se', 0.0):.4f}` (p = `{stab_aud['hc3_robust_p']:.3e}`){hc3_flag}")
-                        if stab_aud.get("durbin_watson_stat") is not None:
-                            dw_flag = " ⚠️ Serial Correlation" if stab_aud.get("has_serial_correlation") else " (Independent)"
-                            st.markdown(f"**Durbin-Watson Serial Test:** DW = `{stab_aud['durbin_watson_stat']:.2f}`{dw_flag}")
-                        if stab_aud.get("jarque_bera_p") is not None:
-                            jb_flag = " ⚠️ Non-Gaussian" if stab_aud.get("is_non_normal") else " (Normal)"
-                            st.markdown(f"**Jarque-Bera Normality Test:** JB = `{stab_aud.get('jarque_bera_stat', 0.0):.2f}` (p = `{stab_aud['jarque_bera_p']:.3e}`){jb_flag}")
-                        if stab_aud.get("quantile_discrepancy_index") is not None:
-                            qdi_flag_str = " ⚠️ High Discrepancy" if stab_aud.get("qdi_flag") else " (Uniform)"
-                            st.markdown(f"**Quantile Discrepancy Index:** QDI = `{stab_aud['quantile_discrepancy_index']:.2f}`{qdi_flag_str}")
-                        if stab_aud.get("rank_discrepancy") is not None:
-                            st.markdown(f"**Spearman Rank Discrepancy:** `Δr = {stab_aud['rank_discrepancy']:.3f}` (ρ = `{stab_aud.get('spearman_rho', 0.0):.3f}`)")
-                        if stab_aud.get("theil_sen_discrepancy") is not None:
-                            ts_flag = " ⚠️ High Discrepancy" if stab_aud["theil_sen_discrepancy"] > 0.20 else " (Concordant)"
-                            st.markdown(f"**Theil-Sen Robust Slope:** β_TS = `{stab_aud.get('theil_sen_slope', 0.0):.4f}` (Δ_TS = `{stab_aud['theil_sen_discrepancy']:.1%}`){ts_flag}")
-                        if stab_aud.get("bca_ci_low") is not None:
-                            bca_flag = " ⚠️ Crosses Zero" if stab_aud.get("bca_zero_crossing") else " (Stable Non-Zero)"
-                            st.markdown(f"**BCa Bootstrap 95% CI:** [`{stab_aud['bca_ci_low']:.4f}`, `{stab_aud.get('bca_ci_high', 0.0):.4f}`]{bca_flag}")
-                        if stab_aud.get("max_leverage") is not None and stab_aud.get("max_leverage", 0) > 0:
-                            st.markdown(f"**Outlier Leverage:** Max `h_ii = {stab_aud['max_leverage']:.4f}` ({stab_aud.get('high_leverage_points', 0)} high-leverage points)")
-                        if stab_aud.get("chow_p_value") is not None:
-                            chow_flag = " ⚠️ Structural Break Detected" if stab_aud.get("has_structural_break") else " (Parameter Invariant)"
-                            st.markdown(f"**Chow Structural Break Test:** F = `{stab_aud.get('chow_f_stat', 0.0):.2f}` (p = `{stab_aud['chow_p_value']:.3e}`){chow_flag}")
-                        if stab_aud.get("type_m_exaggeration_ratio") is not None:
-                            tm_flag = " ⚠️ Winner's Curse Vulnerable" if stab_aud.get("is_type_m_vulnerable") else " (Stable Effect Size)"
-                            st.markdown(f"**Gelman-Carlin Design Analysis:** Type M = `{stab_aud['type_m_exaggeration_ratio']:.2f}x` (Type S = `{stab_aud.get('type_s_error_prob', 0.0):.1%}`, Power = `{stab_aud.get('retrodesign_power', 0.0):.1%}`){tm_flag}")
-                        if stab_aud.get("andrews_sup_w") is not None:
-                            and_flag = f" ⚠️ Unknown Break at τ* = `{stab_aud.get('andrews_break_fraction', 0.0):.1%}`" if stab_aud.get("has_unknown_structural_break") else f" (Parameter Constant along Regressor, τ* = `{stab_aud.get('andrews_break_fraction', 0.0):.1%}`)"
-                            st.markdown(f"**Andrews Sup-Wald Unknown Break Test:** Sup W = `{stab_aud['andrews_sup_w']:.2f}` (p = `{stab_aud.get('andrews_p_value', 0.0):.3e}`){and_flag}")
-                        if stab_aud.get("cusum_stat") is not None:
-                            cusum_flag = " ⚠️ Parameter Drift Detected (S > 0.948)" if stab_aud.get("has_cusum_instability") else " (Stable Recursive Path)"
-                            st.markdown(f"**Brown-Durbin-Evans CUSUM Drift:** S = `{stab_aud.get('cusum_stat', 0.0):.3f}` (p ≈ `{stab_aud.get('cusum_p_approx', 0.0):.3e}`){cusum_flag}")
-                        if stab_aud.get("koenker_p_value") is not None:
-                            koen_flag = " ⚠️ Heteroscedastic" if stab_aud.get("is_koenker_heteroscedastic") else " (Homoscedastic)"
-                            st.markdown(f"**Koenker Studentized Breusch-Pagan Test:** LM = `{stab_aud.get('koenker_lm_stat', 0.0):.2f}` (p = `{stab_aud['koenker_p_value']:.3e}`){koen_flag}")
-                        if stab_aud.get("harvey_collier_p") is not None:
-                            hc_flag = " ⚠️ Functional Curvature (p < 0.05)" if stab_aud.get("has_harvey_collier_nonlinearity") else " (Linear Specification Sound)"
-                            st.markdown(f"**Harvey-Collier Linearity Test:** t = `{stab_aud.get('harvey_collier_t', 0.0):.2f}` (p = `{stab_aud.get('harvey_collier_p', 0.0):.3e}`){hc_flag}")
-                        if stab_aud.get("huber_slope_discrepancy") is not None:
-                            hub_flag = " ⚠️ High Outlier Contamination" if stab_aud.get("is_huber_outlier_distorted") else " (Robust to Outliers)"
-                            st.markdown(f"**Huber Robust M-Slope Discrepancy:** β_Huber = `{stab_aud.get('huber_m_slope', 0.0):.4f}` (Δ = `{stab_aud.get('huber_slope_discrepancy', 0.0):.1%}`){hub_flag}")
-                        if stab_aud.get("cusumsq_stat") is not None:
-                            cusumsq_flag = f" ⚠️ Variance Instability (W > {stab_aud.get('cusumsq_critical_val', 0.0):.3f})" if stab_aud.get("has_cusumsq_instability") else f" (Variance Constancy, W ≤ {stab_aud.get('cusumsq_critical_val', 0.0):.3f})"
-                            st.markdown(f"**CUSUM of Squares Test:** W = `{stab_aud.get('cusumsq_stat', 0.0):.3f}` (crit = `{stab_aud.get('cusumsq_critical_val', 0.0):.3f}`){cusumsq_flag}")
-                        if stab_aud.get("lts_slope_discrepancy") is not None:
-                            lts_flag = " ⚠️ High-Breakdown Leverage Distortion" if stab_aud.get("is_lts_outlier_distorted") else " (Resistant to Outliers)"
-                            st.markdown(f"**Least Trimmed Squares (LTS) Slope:** β_LTS = `{stab_aud.get('lts_slope', 0.0):.4f}` (Δ_LTS = `{stab_aud.get('lts_slope_discrepancy', 0.0):.1%}`){lts_flag}")
-                        if stab_aud.get("siegel_slope_discrepancy") is not None:
-                            sieg_flag = " ⚠️ 50% Breakdown Outlier Contamination" if stab_aud.get("is_siegel_outlier_distorted") else " (Robust to Gross Outliers)"
-                            st.markdown(f"**Siegel Repeated Medians Robust Slope:** β_Siegel = `{stab_aud.get('siegel_slope', 0.0):.4f}` (Δ_Siegel = `{stab_aud.get('siegel_slope_discrepancy', 0.0):.1%}`){sieg_flag}")
-                        if stab_aud.get("breusch_godfrey_p") is not None:
-                            bg_flag = f" ⚠️ Higher-Order Autocorrelation (p = {stab_aud['breusch_godfrey_p']:.3e})" if stab_aud.get("has_higher_order_autocorrelation") else f" (Independent Residuals, p = {stab_aud['breusch_godfrey_p']:.3e})"
-                            st.markdown(f"**Breusch-Godfrey Serial Correlation Test:** LM = `{stab_aud.get('breusch_godfrey_lm', 0.0):.2f}` (p = `{stab_aud['breusch_godfrey_p']:.3e}`){bg_flag}")
-                        if stab_aud.get("runs_test_p") is not None:
-                            runs_flag = f" ⚠️ Non-Random Residual Drift (p = {stab_aud['runs_test_p']:.3e})" if stab_aud.get("has_runs_nonrandomness") else f" (Independent Residuals, p = {stab_aud['runs_test_p']:.3e})"
-                            st.markdown(f"**Wald-Wolfowitz Runs Test:** Z = `{stab_aud.get('runs_test_z', 0.0):.2f}` (p = `{stab_aud['runs_test_p']:.3e}`){runs_flag}")
-                        if stab_aud.get("kendall_discrepancy") is not None:
-                            kend_flag = " ⚠️ Leverage Distortion / Rank Discrepancy" if stab_aud.get("is_kendall_distorted") else " (Robust Concordance)"
-                            st.markdown(f"**Kendall Tau-b Rank Concordance:** τ_b = `{stab_aud.get('kendall_tau_b', 0.0):.4f}` (Δ_Kendall = `{stab_aud.get('kendall_discrepancy', 0.0):.1%}`){kend_flag}")
-                        if stab_aud.get("goldfeld_quandt_p") is not None:
-                            gq_flag = f" ⚠️ Regime Heteroskedasticity (p = {stab_aud['goldfeld_quandt_p']:.3e})" if stab_aud.get("has_goldfeld_quandt_heteroskedasticity") else f" (Homoscedastic Regimes, p = {stab_aud['goldfeld_quandt_p']:.3e})"
-                            st.markdown(f"**Goldfeld-Quandt Heteroskedasticity:** F = `{stab_aud.get('goldfeld_quandt_f', 0.0):.2f}` (p = `{stab_aud['goldfeld_quandt_p']:.3e}`){gq_flag}")
-                        if stab_aud.get("shapiro_francia_p") is not None:
-                            sf_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['shapiro_francia_p']:.3e})" if stab_aud.get("is_shapiro_francia_non_normal") else f" (Gaussian Residuals, p = {stab_aud['shapiro_francia_p']:.3e})"
-                            st.markdown(f"**Shapiro-Francia Residual Normality:** W' = `{stab_aud.get('shapiro_francia_w', 0.0):.4f}` (p = `{stab_aud['shapiro_francia_p']:.3e}`){sf_flag}")
-                        if stab_aud.get("dagostino_pearson_p") is not None:
-                            dp_flag = f" ⚠️ Non-Gaussian Skew/Kurtosis (p = {stab_aud['dagostino_pearson_p']:.3e})" if stab_aud.get("is_dagostino_non_normal") else f" (Gaussian Skew/Kurtosis, p = {stab_aud['dagostino_pearson_p']:.3e})"
-                            st.markdown(f"**D'Agostino-Pearson Omnibus Normality:** K² = `{stab_aud.get('dagostino_pearson_k2', 0.0):.2f}` (p = `{stab_aud['dagostino_pearson_p']:.3e}`){dp_flag}")
-                        if stab_aud.get("glejser_p_value") is not None:
-                            gl_flag = f" ⚠️ Scale Dispersion Scales with X (p = {stab_aud['glejser_p_value']:.3e})" if stab_aud.get("has_glejser_heteroskedasticity") else f" (Homoscedastic Error Spread, p = {stab_aud['glejser_p_value']:.3e})"
-                            st.markdown(f"**Glejser Heteroskedasticity Test:** t = `{stab_aud.get('glejser_t_stat', 0.0):.2f}` (p = `{stab_aud['glejser_p_value']:.3e}`){gl_flag}")
-                        if stab_aud.get("anderson_darling_stat") is not None:
-                            ad_flag = f" ⚠️ Heavy Tail Non-Gaussianity (A² > {stab_aud.get('anderson_darling_crit', 0.75):.3f})" if stab_aud.get("is_anderson_non_normal") else f" (Normal Empirical CDF, A² = {stab_aud['anderson_darling_stat']:.3f})"
-                            st.markdown(f"**Anderson-Darling EDF Normality:** A² = `{stab_aud['anderson_darling_stat']:.3f}` (5% crit = `{stab_aud.get('anderson_darling_crit', 0.75):.3f}`){ad_flag}")
-                        if stab_aud.get("harvey_lm_p") is not None:
-                            harv_flag = f" ⚠️ Multiplicative Heteroskedasticity (p = {stab_aud['harvey_lm_p']:.3e})" if stab_aud.get("has_harvey_heteroskedasticity") else f" (Homoscedastic Log Variance, p = {stab_aud['harvey_lm_p']:.3e})"
-                            st.markdown(f"**Harvey Multiplicative Heteroskedasticity:** LM = `{stab_aud.get('harvey_lm_stat', 0.0):.2f}` (p = `{stab_aud['harvey_lm_p']:.3e}`){harv_flag}")
-                        if stab_aud.get("lilliefors_p_value") is not None:
-                            lill_flag = f" ⚠️ Composite Non-Gaussian Residuals (p = {stab_aud['lilliefors_p_value']:.3e})" if stab_aud.get("is_lilliefors_non_normal") else f" (Normal Empirical Residuals, p = {stab_aud['lilliefors_p_value']:.3e})"
-                            st.markdown(f"**Lilliefors Composite Normality:** D = `{stab_aud.get('lilliefors_stat', 0.0):.3f}` (p = `{stab_aud['lilliefors_p_value']:.3e}`){lill_flag}")
-                        if stab_aud.get("park_p_value") is not None:
-                            park_flag = f" ⚠️ Log-Linear Heteroskedasticity (p = {stab_aud['park_p_value']:.3e})" if stab_aud.get("has_park_heteroskedasticity") else f" (Homoscedastic Log Error Variance, p = {stab_aud['park_p_value']:.3e})"
-                            st.markdown(f"**Park Log-Linear Heteroskedasticity:** t = `{stab_aud.get('park_t_stat', 0.0):.2f}` (p = `{stab_aud['park_p_value']:.3e}`){park_flag}")
-                        if stab_aud.get("cramer_von_mises_p") is not None:
-                            cvm_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['cramer_von_mises_p']:.3e})" if stab_aud.get("is_cvm_non_normal") else f" (Normal Empirical Residuals, p = {stab_aud['cramer_von_mises_p']:.3e})"
-                            st.markdown(f"**Cramér-von Mises Normality:** W² = `{stab_aud.get('cramer_von_mises_w2', 0.0):.3f}` (p = `{stab_aud['cramer_von_mises_p']:.3e}`){cvm_flag}")
-                        if stab_aud.get("cook_weisberg_p") is not None:
-                            cw_flag = f" ⚠️ Fitted-Value Heteroskedasticity (p = {stab_aud['cook_weisberg_p']:.3e})" if stab_aud.get("has_cook_weisberg_heteroskedasticity") else f" (Homoscedastic Fitted Spread, p = {stab_aud['cook_weisberg_p']:.3e})"
-                            st.markdown(f"**Cook-Weisberg Heteroskedasticity:** S = `{stab_aud.get('cook_weisberg_score', 0.0):.2f}` (p = `{stab_aud['cook_weisberg_p']:.3e}`){cw_flag}")
-                        if stab_aud.get("kuiper_p_value") is not None:
-                            kuiper_flag = f" ⚠️ Invariant Non-Gaussian Residuals (V* = {stab_aud.get('kuiper_v_star', 0.0):.3f})" if stab_aud.get("is_kuiper_non_normal") else f" (Invariant Gaussian Residuals, p = {stab_aud['kuiper_p_value']:.3e})"
-                            st.markdown(f"**Kuiper Invariant EDF Normality:** V = `{stab_aud.get('kuiper_v_stat', 0.0):.3f}` (V* = `{stab_aud.get('kuiper_v_star', 0.0):.3f}`, p = `{stab_aud['kuiper_p_value']:.3e}`){kuiper_flag}")
-                        if stab_aud.get("max_covratio_dev") is not None:
-                            covr_flag = f" ⚠️ Precision Degradation ({stab_aud.get('covratio_outlier_count', 0)} influential)" if stab_aud.get("is_covratio_influential") else " (Stable Covariance Precision)"
-                            st.markdown(f"**Belsley COVRATIO Covariance Influence:** Max |COVRATIO - 1| = `{stab_aud.get('max_covratio_dev', 0.0):.3f}`{covr_flag}")
-                        if stab_aud.get("hosking_l_p") is not None:
-                            hosk_flag = f" ⚠️ Non-Gaussian L-Moments (p = {stab_aud['hosking_l_p']:.3e})" if stab_aud.get("is_hosking_non_normal") else f" (Gaussian L-Moments Fit, p = {stab_aud['hosking_l_p']:.3e})"
-                            st.markdown(f"**Hosking L-Moments Ratio Normality:** L = `{stab_aud.get('hosking_l_stat', 0.0):.2f}` (p = `{stab_aud['hosking_l_p']:.3e}`){hosk_flag}")
-                        if stab_aud.get("max_atkinson_distance") is not None:
-                            atk_flag = f" ⚠️ Leverage-Amplified Influence ({stab_aud.get('atkinson_outlier_count', 0)} influential)" if stab_aud.get("is_atkinson_influential") else " (Bounded Atkinson Influence)"
-                            st.markdown(f"**Atkinson Modified Influence:** Max A = `{stab_aud.get('max_atkinson_distance', 0.0):.2f}`{atk_flag}")
-                        if stab_aud.get("shapiro_wilk_p") is not None:
-                            sw_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['shapiro_wilk_p']:.3e})" if stab_aud.get("is_shapiro_wilk_non_normal") else f" (Normal Gaussian Fit, p = {stab_aud['shapiro_wilk_p']:.3e})"
-                            st.markdown(f"**Shapiro-Wilk Omnibus Normality:** W = `{stab_aud.get('shapiro_wilk_w', 0.0):.4f}` (p = `{stab_aud['shapiro_wilk_p']:.3e}`){sw_flag}")
-                        if stab_aud.get("max_hadi_influence") is not None:
-                            hadi_flag = f" ⚠️ Potential Influence Outliers ({stab_aud.get('hadi_outlier_count', 0)} influential)" if stab_aud.get("is_hadi_influential") else " (Bounded Potential Influence)"
-                            st.markdown(f"**Hadi Potential Influence:** Max H² = `{stab_aud.get('max_hadi_influence', 0.0):.2f}`{hadi_flag}")
-                        if stab_aud.get("doornik_hansen_p") is not None:
-                            dh_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['doornik_hansen_p']:.3e})" if stab_aud.get("is_doornik_hansen_non_normal") else f" (Normal Gaussian Fit, p = {stab_aud['doornik_hansen_p']:.3e})"
-                            st.markdown(f"**Doornik-Hansen Omnibus Normality:** E_DH = `{stab_aud.get('doornik_hansen_stat', 0.0):.2f}` (p = `{stab_aud['doornik_hansen_p']:.3e}`){dh_flag}")
-                        if stab_aud.get("max_welsch_distance") is not None:
-                            welsch_flag = f" ⚠️ Leverage-Weighted Distance Outliers ({stab_aud.get('welsch_outlier_count', 0)} influential)" if stab_aud.get("is_welsch_influential") else " (Bounded Welsch Distance)"
-                            st.markdown(f"**Welsch Distance Influence:** Max W = `{stab_aud.get('max_welsch_distance', 0.0):.2f}`{welsch_flag}")
-                        if stab_aud.get("gel_gastwirth_p") is not None:
-                            rjb_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['gel_gastwirth_p']:.3e})" if stab_aud.get("is_rjb_non_normal") else f" (Normal Gaussian Residuals, p = {stab_aud['gel_gastwirth_p']:.3e})"
-                            st.markdown(f"**Gel-Gastwirth Robust Jarque-Bera (RJB):** RJB = `{stab_aud.get('gel_gastwirth_rjb', 0.0):.2f}` (p = `{stab_aud['gel_gastwirth_p']:.3e}`){rjb_flag}")
-                        if stab_aud.get("max_pena_influence") is not None:
-                            pena_flag = f" ⚠️ Projection Subspace Outliers ({stab_aud.get('pena_outlier_count', 0)} influential)" if stab_aud.get("is_pena_influential") else " (Bounded Peña Influence)"
-                            st.markdown(f"**Daniel Peña Influence Diagnostic:** Max P = `{stab_aud.get('max_pena_influence', 0.0):.3f}`{pena_flag}")
-                        if stab_aud.get("szroeter_p_value") is not None:
-                            sz_flag = f" ⚠️ Monotonic Variance Expansion (p = {stab_aud['szroeter_p_value']:.3e})" if stab_aud.get("is_szroeter_heteroskedastic") else " (Rank Homoskedastic)"
-                            st.markdown(f"**Szroeter Monotonic Homoskedasticity:** Q = `{stab_aud.get('szroeter_stat_q', 0.0):.3f}` (Z = `{stab_aud.get('szroeter_stat_z', 0.0):.2f}`, p = `{stab_aud['szroeter_p_value']:.3e}`){sz_flag}")
-                        if stab_aud.get("max_ap_deviation") is not None:
-                            ap_flag = f" ⚠️ Ellipsoid Volume Shrinkage ({stab_aud.get('ap_outlier_count', 0)} influential)" if stab_aud.get("is_ap_influential") else " (Bounded Ellipsoid Shrinkage)"
-                            st.markdown(f"**Andrews-Pregibon Ellipsoid Influence:** Max Δ_AP = `{stab_aud.get('max_ap_deviation', 0.0):.3f}`{ap_flag}")
-                        if stab_aud.get("anscombe_glynn_p") is not None:
-                            ag_flag = f" ⚠️ Significant Residual Kurtosis (p = {stab_aud['anscombe_glynn_p']:.3e})" if stab_aud.get("is_anscombe_glynn_non_normal") else " (Gaussian Error Kurtosis)"
-                            st.markdown(f"**Anscombe-Glynn Kurtosis Test:** Z_AG = `{stab_aud.get('anscombe_glynn_z', 0.0):.2f}` (p = `{stab_aud['anscombe_glynn_p']:.3e}`){ag_flag}")
-                        if stab_aud.get("scale_inflation_ratio_qn") is not None:
-                            qn_flag = f" ⚠️ Scale Inflation by Outliers (SIR = {stab_aud['scale_inflation_ratio_qn']:.2f}x > 1.30)" if stab_aud.get("is_qn_inflated") else " (Stable Robust Scale)"
-                            st.markdown(f"**Rousseeuw-Croux Q_n Scale Estimator:** Q_n = `{stab_aud.get('rousseeuw_croux_qn', 0.0):.4f}` (SIR = `{stab_aud.get('scale_inflation_ratio_qn', 0.0):.2f}x`){qn_flag}")
-                        if stab_aud.get("epps_pulley_p") is not None:
-                            ep_flag = f" ⚠️ Significant Fourier Non-Normality (p = {stab_aud['epps_pulley_p']:.3e})" if stab_aud.get("is_epps_pulley_non_normal") else " (Gaussian Characteristic Function Validated)"
-                            st.markdown(f"**Epps-Pulley Characteristic Function Test:** T_EP = `{stab_aud.get('epps_pulley_stat', 0.0):.3f}` (p = `{stab_aud['epps_pulley_p']:.3e}`){ep_flag}")
-                        if stab_aud.get("max_chatterjee_hadi_influence") is not None:
-                            ch_flag = f" ⚠️ Compounding Leverage-Residual Outlier ({stab_aud.get('chatterjee_hadi_outlier_count', 0)} influential)" if stab_aud.get("is_chatterjee_hadi_influential") else " (Bounded Joint Influence)"
-                            st.markdown(f"**Chatterjee-Hadi Unified Influence Measure:** Max H^2 = `{stab_aud.get('max_chatterjee_hadi_influence', 0.0):.3f}`{ch_flag}")
-                        if stab_aud.get("baringhaus_henze_p") is not None:
-                            bh_flag = f" ⚠️ Significant Fourier Non-Normality (p = {stab_aud['baringhaus_henze_p']:.3e})" if stab_aud.get("is_baringhaus_henze_non_normal") else " (Gaussian Characteristic Function Validated)"
-                            st.markdown(f"**Baringhaus-Henze-Zirkler Normality Test:** T_BHZ = `{stab_aud.get('baringhaus_henze_stat', 0.0):.3f}` (p = `{stab_aud['baringhaus_henze_p']:.3e}`){bh_flag}")
-                        if stab_aud.get("max_gray_ling_influence") is not None:
-                            gl_flag = f" ⚠️ Joint Leverage-Residual Outlier ({stab_aud.get('gray_ling_outlier_count', 0)} influential)" if stab_aud.get("is_gray_ling_influential") else " (Bounded Joint Influence)"
-                            st.markdown(f"**Gray-Ling Leverage-Residual Influence:** Max LR = `{stab_aud.get('max_gray_ling_influence', 0.0):.3f}`{gl_flag}")
-                        if stab_aud.get("vasicek_entropy_p") is not None:
-                            vas_flag = f" ⚠️ Significant Entropy Departure (p = {stab_aud['vasicek_entropy_p']:.3e})" if stab_aud.get("is_vasicek_non_normal") else " (Gaussian Residual Entropy Validated)"
-                            st.markdown(f"**Vasicek Sample Entropy Normality:** K_mn = `{stab_aud.get('vasicek_entropy_stat', 0.0):.3f}` (p = `{stab_aud['vasicek_entropy_p']:.3e}`){vas_flag}")
-                        if stab_aud.get("rousseeuw_zomeren_max_rdz") is not None:
-                            rdz_flag = f" ⚠️ High-Leverage Robust Distance Outlier ({stab_aud.get('rousseeuw_zomeren_outlier_count', 0)} influential)" if stab_aud.get("is_rousseeuw_zomeren_influential") else " (Bounded Robust Distance)"
-                            st.markdown(f"**Rousseeuw-van Zomeren Robust Distance:** Max RDZ = `{stab_aud.get('rousseeuw_zomeren_max_rdz', 0.0):.3f}`{rdz_flag}")
-                        if stab_aud.get("zhang_zk_p_value") is not None:
-                            zhang_flag = f" ⚠️ Significant Empirical Likelihood Non-Normality (p = {stab_aud['zhang_zk_p_value']:.3e})" if stab_aud.get("is_zhang_non_normal") else " (Gaussian Empirical Likelihood Validated)"
-                            st.markdown(f"**Zhang Empirical Likelihood Normality:** Z_K = `{stab_aud.get('zhang_zk_stat', 0.0):.3f}` (p = `{stab_aud['zhang_zk_p_value']:.3e}`){zhang_flag}")
-                        if stab_aud.get("bacon_max_distance") is not None:
-                            bacon_flag = f" ⚠️ Unmasked Multivariate Leverage Outliers ({stab_aud.get('bacon_outlier_count', 0)} influential)" if stab_aud.get("is_bacon_influential") else " (Bounded Adaptive Distances)"
-                            st.markdown(f"**BACON Adaptive Outlier Diagnostic:** Max Dist = `{stab_aud.get('bacon_max_distance', 0.0):.3f}`{bacon_flag}")
-                        if stab_aud.get("lin_mudholkar_p_value") is not None:
-                            lm_flag = f" ⚠️ Significant Mean-Variance Dependence / Non-Normal (p = {stab_aud['lin_mudholkar_p_value']:.3e})" if stab_aud.get("is_lin_mudholkar_non_normal") else " (Gaussian Independence Confirmed)"
-                            st.markdown(f"**Lin-Mudholkar Normality:** Z_LM = `{stab_aud.get('lin_mudholkar_stat_z', 0.0):.3f}` (p = `{stab_aud['lin_mudholkar_p_value']:.3e}`){lm_flag}")
-                        if stab_aud.get("hoaglin_welsch_max_leverage_ratio") is not None:
-                            hw_flag = f" ⚠️ Excessive Hat-Matrix Leverage ({stab_aud.get('hoaglin_welsch_outlier_count', 0)} points > 2*p/n)" if stab_aud.get("is_hoaglin_welsch_influential") else " (Bounded Hat-Matrix Leverage)"
-                            st.markdown(f"**Hoaglin-Welsch Leverage Ratio:** Max HR = `{stab_aud.get('hoaglin_welsch_max_leverage_ratio', 0.0):.2f}x`{hw_flag}")
-                        if stab_aud.get("bontemps_meddahi_p_value") is not None:
-                            bm_flag = f" ⚠️ Significant Non-Gaussian Hermite Distortion (p = {stab_aud['bontemps_meddahi_p_value']:.3e})" if stab_aud.get("is_bontemps_meddahi_non_normal") else " (Gaussian Hermite Moments Confirmed)"
-                            st.markdown(f"**Bontemps-Meddahi Normality:** M_BM = `{stab_aud.get('bontemps_meddahi_stat_m', 0.0):.2f}` (p = `{stab_aud['bontemps_meddahi_p_value']:.3e}`){bm_flag}")
-                        if stab_aud.get("yohai_mm_discrepancy") is not None:
-                            mm_flag = f" ⚠️ High-Breakdown Outlier Distortion ({stab_aud.get('yohai_mm_outlier_count', 0)} Tukey biweight outliers < 0.50)" if stab_aud.get("is_yohai_mm_distorted") else " (Robust MM-OLS Agreement)"
-                            st.markdown(f"**Yohai MM-Estimator Discrepancy:** Δ_MM = `{stab_aud.get('yohai_mm_discrepancy', 0.0):.1%}`{mm_flag}")
-                        if stab_aud.get("spiegelhalter_p_value") is not None:
-                            sp_flag = f" ⚠️ Significant Non-Gaussian Order Departure (p = {stab_aud['spiegelhalter_p_value']:.3e})" if stab_aud.get("is_spiegelhalter_non_normal") else " (Gaussian Order-Statistic Concordance)"
-                            st.markdown(f"**Spiegelhalter Omnibus Normality:** N_SP = `{stab_aud.get('spiegelhalter_stat_n', 0.0):.3f}` (p = `{stab_aud['spiegelhalter_p_value']:.3e}`){sp_flag}")
-                        if stab_aud.get("hampel_slope_discrepancy") is not None:
-                            ham_flag = f" ⚠️ Redescending Outlier Distortion ({stab_aud.get('hampel_outlier_count', 0)} gross outliers)" if stab_aud.get("is_hampel_distorted") else " (Robust B-Estimator Concordance)"
-                            st.markdown(f"**Hampel Redescending M-Estimator:** Δ_HAM = `{stab_aud.get('hampel_slope_discrepancy', 0.0):.1%}`{ham_flag}")
-                        if stab_aud.get("mudholkar_lin_p_value") is not None:
-                            msl_flag = f" ⚠️ Significant Cube-Root Non-Gaussian Departure (p = {stab_aud['mudholkar_lin_p_value']:.3e})" if stab_aud.get("is_mudholkar_lin_non_normal") else " (Gaussian Cube-Root Residual Concordance)"
-                            st.markdown(f"**Mudholkar-Lin MSL Normality:** Z_MSL = `{stab_aud.get('mudholkar_lin_stat_z', 0.0):.3f}` (p = `{stab_aud['mudholkar_lin_p_value']:.3e}`){msl_flag}")
-                        if stab_aud.get("andrews_sine_discrepancy") is not None:
-                            and_flag = f" ⚠️ Wave Redescending Outlier Distortion ({stab_aud.get('andrews_sine_outlier_count', 0)} gross outliers)" if stab_aud.get("is_andrews_sine_distorted") else " (Robust Sine Wave Concordance)"
-                            st.markdown(f"**Andrews Sine Wave Estimator:** Δ_AND = `{stab_aud.get('andrews_sine_discrepancy', 0.0):.1%}`{and_flag}")
-                        if stab_aud.get("martinez_iglewicz_p_value") is not None:
-                            mi_flag = f" ⚠️ Heavy-Tailed Scale Ratio Departure (p = {stab_aud['martinez_iglewicz_p_value']:.3e})" if stab_aud.get("is_martinez_iglewicz_non_normal") else " (Gaussian Jackknife Scale Concordance)"
-                            st.markdown(f"**Martinez-Iglewicz Jackknife Normality:** I_MI = `{stab_aud.get('martinez_iglewicz_stat_i', 0.0):.3f}` (p = `{stab_aud['martinez_iglewicz_p_value']:.3e}`){mi_flag}")
-                        if stab_aud.get("beaton_tukey_discrepancy") is not None:
-                            bis_flag = f" ⚠️ Bisquare Outlier Distortion ({stab_aud.get('beaton_tukey_outlier_count', 0)} gross outliers)" if stab_aud.get("is_beaton_tukey_distorted") else " (Robust Bisquare Concordance)"
-                            st.markdown(f"**Beaton-Tukey Bisquare Estimator:** Δ_BIS = `{stab_aud.get('beaton_tukey_discrepancy', 0.0):.1%}`{bis_flag}")
-                        if stab_aud.get("bowman_shenton_p_value") is not None:
-                            bs_flag = f" ⚠️ Joint Skew/Kurtosis Departure (p = {stab_aud['bowman_shenton_p_value']:.3e})" if stab_aud.get("is_bowman_shenton_non_normal") else " (Gaussian Skew/Kurtosis Validated)"
-                            st.markdown(f"**Bowman-Shenton Omnibus Normality:** K²_BS = `{stab_aud.get('bowman_shenton_stat_k2', 0.0):.3f}` (p = `{stab_aud['bowman_shenton_p_value']:.3e}`){bs_flag}")
-                        if stab_aud.get("koenker_bassett_lad_discrepancy") is not None:
-                            lad_flag = f" ⚠️ L1 Median Slope Distortion ({stab_aud.get('koenker_bassett_lad_outlier_count', 0)} L1 outliers)" if stab_aud.get("is_koenker_bassett_lad_distorted") else " (Robust L1 Median Concordance)"
-                            st.markdown(f"**Koenker-Bassett LAD Estimator:** Δ_LAD = `{stab_aud.get('koenker_bassett_lad_discrepancy', 0.0):.1%}` (β_LAD = `{stab_aud.get('koenker_bassett_lad_slope', 0.0):.4f}`){lad_flag}")
-                        if stab_aud.get("stephenson_p_value") is not None:
-                            step_flag = f" ⚠️ Rank-Order Non-Gaussian Departure (p = {stab_aud['stephenson_p_value']:.3e})" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
-                            st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud['stephenson_p_value']:.3e}`){step_flag}")
-                        if stab_aud.get("rousseeuw_s_discrepancy") is not None:
-                            s_flag = f" ⚠️ S-Estimator Outlier Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
-                            st.markdown(f"**Rousseeuw S-Estimator Robust Regression:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
-                        if stab_aud.get("stephenson_p_value") is not None:
-                            step_flag = " ⚠️ Rank-Order Non-Gaussianity (p < 0.05)" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
-                            st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud.get('stephenson_p_value', 0.0):.3e}`){step_flag}")
-                        if stab_aud.get("rousseeuw_s_discrepancy") is not None:
-                            s_flag = f" ⚠️ S-Estimator Leverage Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
-                            st.markdown(f"**Rousseeuw S-Estimator:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
-                        if stab_aud.get("filliben_ppcc_p_value") is not None:
-                            ppcc_flag = f" ⚠️ Probability Plot Non-Gaussianity (r_PPCC = {stab_aud['filliben_ppcc_stat_r']:.4f}, p = {stab_aud['filliben_ppcc_p_value']:.3e})" if stab_aud.get("is_filliben_ppcc_non_normal") else " (Gaussian Probability Plot Validated)"
-                            st.markdown(f"**Filliben PPCC Normality:** r_PPCC = `{stab_aud.get('filliben_ppcc_stat_r', 0.0):.4f}` (p = `{stab_aud['filliben_ppcc_p_value']:.3e}`){ppcc_flag}")
-                        if stab_aud.get("rousseeuw_lms_discrepancy") is not None:
-                            lms_flag = f" ⚠️ 50% Breakdown Leverage Distortion ({stab_aud.get('rousseeuw_lms_outlier_count', 0)} LMS outliers)" if stab_aud.get("is_rousseeuw_lms_distorted") else " (Robust 50% Breakdown Concordance)"
-                            st.markdown(f"**Rousseeuw LMS 50% Breakdown Estimator:** Δ_LMS = `{stab_aud.get('rousseeuw_lms_discrepancy', 0.0):.1%}` (β_LMS = `{stab_aud.get('rousseeuw_lms_slope', 0.0):.4f}`){lms_flag}")
+                            conf_aud = audit.get("confounder_audit", {})
+                            if conf_aud.get("e_value") is not None:
+                                st.markdown(f"**VanderWeele E-Value:** `{conf_aud['e_value']:.2f}`")
+                            if conf_aud.get("aet_selection_ratio") is not None:
+                                aet_flag = " ⚠️ High Selection Vulnerability (R_AET < 1.0)" if conf_aud.get("is_aet_vulnerable") else " (Robust R_AET ≥ 1.0)"
+                                st.markdown(f"**Altonji-Elder-Taber Ratio:** R_AET = `{conf_aud['aet_selection_ratio']:.2f}`{aet_flag}")
+                            if conf_aud.get("imbens_manski_ci_low") is not None:
+                                im_flag = " 🟢 Excludes Zero" if conf_aud.get("imbens_manski_excludes_zero") else " ⚠️ Spans Zero"
+                                st.markdown(f"**Imbens-Manski 95% Partial Identification CI:** [`{conf_aud['imbens_manski_ci_low']:.3f}`, `{conf_aud.get('imbens_manski_ci_high', 0.0):.3f}`] (c_n = `{conf_aud.get('imbens_manski_cn', 0.0):.3f}`){im_flag}")
+                            if conf_aud.get("mallows_cp") is not None:
+                                cp_flag = " ⚠️ Severe Omitted Bias" if conf_aud.get("is_mallows_biased") else " (Well-Specified)"
+                                st.markdown(f"**Mallows' Cp Model Selection:** Cp = `{conf_aud['mallows_cp']:.2f}` (ΔCp = `{conf_aud.get('cp_bias_discrepancy', 0.0):+.2f}`){cp_flag}")
+                            if conf_aud.get("davidson_mackinnon_p") is not None:
+                                j_flag = " ⚠️ Confounder Favored (p < 0.05)" if conf_aud.get("is_j_test_rejected") else " (Original Model Adequate)"
+                                st.markdown(f"**Davidson-MacKinnon J-Test:** t_J = `{conf_aud.get('davidson_mackinnon_j_stat', 0.0):.2f}` (p = `{conf_aud['davidson_mackinnon_p']:.3e}`){j_flag}")
+                            if conf_aud.get("durbin_wu_hausman_p") is not None:
+                                dwh_flag = " ⚠️ Regressor Endogeneity (p < 0.05)" if conf_aud.get("is_dwh_endogenous") else " (Exogenous Specification)"
+                                st.markdown(f"**Durbin-Wu-Hausman Endogeneity Test:** F = `{conf_aud.get('durbin_wu_hausman_f', 0.0):.2f}` (p = `{conf_aud.get('durbin_wu_hausman_p', 0.0):.3e}`){dwh_flag}")
+                            if conf_aud.get("stock_yogo_f_stat") is not None:
+                                sy_flag = " ⚠️ Weak Confounder (F < 10)" if conf_aud.get("is_weak_confounder") else " (Strong First-Stage Coupling, F ≥ 10)"
+                                st.markdown(f"**Stock-Yogo First-Stage Relevance:** F = `{conf_aud.get('stock_yogo_f_stat', 0.0):.2f}`{sy_flag}")
+                            if conf_aud.get("bkw_condition_index") is not None:
+                                bkw_flag = " ⚠️ Severe Collinearity (κ ≥ 15)" if conf_aud.get("is_bkw_collinear") else " (Stable Conditioning)"
+                                st.markdown(f"**Belsley-Kuh-Welsch Condition Index:** κ = `{conf_aud.get('bkw_condition_index', 0.0):.2f}` (Max Var Prop = `{conf_aud.get('bkw_max_variance_prop', 0.0):.1%}`){bkw_flag}")
+                            if conf_aud.get("sargan_p_value") is not None:
+                                sarg_flag = " ⚠️ Restrictions Violated (p < 0.05)" if conf_aud.get("is_sargan_rejected") else " (Valid Overidentifying Restrictions)"
+                                st.markdown(f"**Sargan-Hansen Overidentification:** J = `{conf_aud.get('sargan_j_stat', 0.0):.2f}` (p = `{conf_aud.get('sargan_p_value', 0.0):.3e}`){sarg_flag}")
+                            if conf_aud.get("crump_overlap_ratio") is not None:
+                                crump_flag = f" ⚠️ Severe Lack of Common Support ({conf_aud['crump_overlap_ratio']:.1%} Off-Support)" if conf_aud.get("is_crump_overlap_deficient") else f" (Adequate Overlap, {conf_aud['crump_overlap_ratio']:.1%} Off-Support)"
+                                st.markdown(f"**Crump Propensity Score Overlap:** `{conf_aud['crump_overlap_ratio']:.1%}`{crump_flag}")
+                            if conf_aud.get("hansen_threshold_p") is not None:
+                                hansen_flag = f" ⚠️ Threshold Regime Shift (p = {conf_aud['hansen_threshold_p']:.3e})" if conf_aud.get("has_hansen_threshold_regime") else f" (Linear Response Adequate, p = {conf_aud['hansen_threshold_p']:.3e})"
+                                st.markdown(f"**Hansen Structural Threshold Test:** Sup F = `{conf_aud.get('hansen_threshold_f', 0.0):.2f}` (p = `{conf_aud['hansen_threshold_p']:.3e}`){hansen_flag}")
+                            if conf_aud.get("hosmer_lemeshow_p") is not None:
+                                hl_flag = f" ⚠️ Propensity Model Miscalibrated (p = {conf_aud['hosmer_lemeshow_p']:.3e})" if conf_aud.get("is_propensity_miscalibrated") else f" (Well-Calibrated Propensity, p = {conf_aud['hosmer_lemeshow_p']:.3e})"
+                                st.markdown(f"**Hosmer-Lemeshow Calibration:** χ² = `{conf_aud.get('hosmer_lemeshow_chi2', 0.0):.2f}` (p = `{conf_aud['hosmer_lemeshow_p']:.3e}`){hl_flag}")
+                            if conf_aud.get("hac_se_ratio") is not None:
+                                hac_flag = f" ⚠️ Autocorrelation Inflation (ρ = {conf_aud['hac_se_ratio']:.2f} > 1.25)" if conf_aud.get("is_hac_inflated") else f" (Robust to Serial Correlation, ρ = {conf_aud['hac_se_ratio']:.2f})"
+                                st.markdown(f"**Newey-West HAC Variance Ratio:** ρ_HAC = `{conf_aud['hac_se_ratio']:.2f}` (HAC SE = `{conf_aud.get('newey_west_hac_se', 0.0):.4f}`){hac_flag}")
+                            if conf_aud.get("aipw_discrepancy") is not None:
+                                aipw_flag = f" ⚠️ Selection Confounded (Δ = {conf_aud['aipw_discrepancy']:.1%})" if conf_aud.get("is_aipw_confounded") else f" (Robust Doubly Identified, Δ = {conf_aud['aipw_discrepancy']:.1%})"
+                                st.markdown(f"**AIPW Doubly Robust Treatment Effect:** τ_AIPW = `{conf_aud.get('aipw_treatment_effect', 0.0):.4f}` (Discrepancy Δ_AIPW = `{conf_aud['aipw_discrepancy']:.1%}`){aipw_flag}")
+                            if conf_aud.get("leamer_bound_min") is not None:
+                                leamer_flag = " ⚠️ Fragile (0 ∈ EBA)" if conf_aud.get("is_leamer_fragile") else " (Robust to Covariate Selection)"
+                                st.markdown(f"**Leamer Extreme Bounds Analysis (EBA):** β ∈ `[{conf_aud.get('leamer_bound_min', 0.0):.4f}, {conf_aud.get('leamer_bound_max', 0.0):.4f}]`{leamer_flag}")
+                            if conf_aud.get("dml_discrepancy") is not None:
+                                dml_flag = f" ⚠️ Confounded Causal Bias (Δ = {conf_aud['dml_discrepancy']:.1%})" if conf_aud.get("is_dml_confounded") else f" (Robust DML Identified, Δ = {conf_aud['dml_discrepancy']:.1%})"
+                                st.markdown(f"**Double Machine Learning (DML) Effect:** β_DML = `{conf_aud.get('dml_treatment_effect', 0.0):.4f}` (Discrepancy Δ_DML = `{conf_aud['dml_discrepancy']:.1%}`){dml_flag}")
+                            if conf_aud.get("cinelli_k_multiplier") is not None:
+                                cin_flag = " ⚠️ Fragile (k < 1.0x)" if conf_aud.get("is_cinelli_fragile") else " (Robust, k >= 1.0x)"
+                                st.markdown(f"**Cinelli Extreme Confounder Multiplier:** k = `{conf_aud['cinelli_k_multiplier']:.2f}x`{cin_flag}")
+                            if conf_aud.get("rubin_b_score") is not None:
+                                rub_flag = " ⚠️ Severe Covariate Imbalance (B ≥ 25% or R ∉ [0.5, 2.0])" if conf_aud.get("is_rubin_imbalanced") else " (Sufficient Balance)"
+                                st.markdown(f"**Rubin's Covariate Balance:** B = `{conf_aud['rubin_b_score']:.1f}%`, R = `{conf_aud.get('rubin_r_ratio', 0.0):.2f}`{rub_flag}")
+                            if conf_aud.get("brunner_munzel_p") is not None:
+                                bm_flag = " (Significant Relative Effect)" if conf_aud.get("has_brunner_munzel_effect") else " ⚠️ No Stochastic Effect (p ≥ 0.05)"
+                                st.markdown(f"**Brunner-Munzel Relative Effect:** W = `{conf_aud.get('brunner_munzel_w', 0.0):.2f}` (p = `{conf_aud.get('brunner_munzel_p', 0.0):.3e}`){bm_flag}")
+                            if conf_aud.get("smd_covariate_balance") is not None:
+                                smd_flag = " ⚠️ Severe Covariate Imbalance (SMD > 0.10 or D² > 0.25)" if conf_aud.get("is_smd_imbalanced") else " (Balanced Covariates)"
+                                st.markdown(f"**Rosenbaum-Rubin SMD & Mahalanobis:** SMD = `{conf_aud['smd_covariate_balance']:.3f}`, D² = `{conf_aud.get('mahalanobis_distance', 0.0):.3f}`{smd_flag}")
+                            if conf_aud.get("imbens_normalized_diff") is not None:
+                                imb_flag = " ⚠️ Positivity Deficit (Δ_Norm > 0.25)" if conf_aud.get("is_imbens_diff_excessive") else " (Adequate Support)"
+                                st.markdown(f"**Imbens-Rubin Normalized Diff:** Δ_Norm = `{conf_aud['imbens_normalized_diff']:.3f}`{imb_flag}")
+                            if conf_aud.get("austin_variance_ratio") is not None:
+                                aust_flag = " ⚠️ Severe Covariate Variance Imbalance (VR < 0.5 or > 2.0)" if conf_aud.get("is_austin_imbalanced") else " (Balanced Covariate Spread)"
+                                st.markdown(f"**Austin Covariate Variance Ratio:** VR = `{conf_aud.get('austin_variance_ratio', 0.0):.2f}`{aust_flag}")
+                            if conf_aud.get("stuart_prognostic_discrepancy") is not None:
+                                stuart_flag = " ⚠️ Severe Baseline Prognostic Disparity (Δ_prog > 0.25)" if conf_aud.get("is_prognostic_discrepant") else " (Similar Prognostic Profiles)"
+                                st.markdown(f"**Stuart Prognostic Score Discrepancy:** Δ_prog = `{conf_aud.get('stuart_prognostic_discrepancy', 0.0):.3f}`{stuart_flag}")
+                            if conf_aud.get("hansen_bowers_p") is not None:
+                                hb_flag = " ⚠️ Multivariate Imbalance (p < 0.05)" if conf_aud.get("is_hansen_bowers_imbalanced") else " (Omnibus Balance Confirmed)"
+                                st.markdown(f"**Hansen-Bowers Omnibus Balance:** χ² = `{conf_aud.get('hansen_bowers_chi2', 0.0):.2f}` (p = `{conf_aud.get('hansen_bowers_p', 0.0):.3e}`){hb_flag}")
+                            if conf_aud.get("caliper_discordance_rate") is not None:
+                                cal_flag = " ⚠️ Severe Caliper Discordance (> 15% off-support)" if conf_aud.get("is_caliper_discordant") else " (Adequate Support Overlap)"
+                                st.markdown(f"**Rosenbaum Caliper Discordance:** `{conf_aud.get('caliper_discordance_rate', 0.0):.1%}` (ε = `{conf_aud.get('caliper_threshold', 0.0):.3f}`){cal_flag}")
+                            if conf_aud.get("gps_balance_p") is not None:
+                                gps_flag = " ⚠️ Generalized Propensity Imbalance (p < 0.05)" if conf_aud.get("is_gps_imbalanced") else " (Generalized Propensity Balance Confirmed)"
+                                st.markdown(f"**Imai-van Dyk GPS Covariate Balance:** r_GPS = `{conf_aud.get('gps_balance_r', 0.0):.3f}` (t = `{conf_aud.get('gps_balance_t', 0.0):.2f}`, p = `{conf_aud.get('gps_balance_p', 0.0):.3e}`){gps_flag}")
+                            if conf_aud.get("austin_ks_p_value") is not None:
+                                ks_flag = " ⚠️ Distributional Imbalance (D_KS > 0.10, p < 0.05)" if conf_aud.get("is_austin_ks_imbalanced") else " (Satisfactory Distributional Overlap)"
+                                st.markdown(f"**Austin Kolmogorov-Smirnov Balance:** D_KS = `{conf_aud.get('austin_ks_stat', 0.0):.3f}` (p = `{conf_aud.get('austin_ks_p_value', 0.0):.3e}`){ks_flag}")
+                            if conf_aud.get("l1_multivariate_imbalance") is not None:
+                                l1_flag = " ⚠️ Severe Multivariate Imbalance (L1 > 0.25)" if conf_aud.get("is_l1_imbalanced") else " (Sufficient Common Support)"
+                                st.markdown(f"**Iacus-King-Porro L1 Imbalance:** L1 = `{conf_aud.get('l1_multivariate_imbalance', 0.0):.3f}`{l1_flag}")
+                            if conf_aud.get("rubin_parallelism_p") is not None:
+                                rp_flag = " ⚠️ Non-Parallel Surfaces / Effect Heterogeneity (p < 0.05)" if conf_aud.get("is_rubin_nonparallel") else " (Parallel Covariate Slopes)"
+                                st.markdown(f"**Rubin Surface Non-Parallelism:** F = `{conf_aud.get('rubin_parallelism_f', 0.0):.2f}` (p = `{conf_aud.get('rubin_parallelism_p', 0.0):.3e}`){rp_flag}")
+                            if conf_aud.get("eqq_mean_diff") is not None:
+                                eqq_flag = " ⚠️ Severe Quantile Imbalance (eQQ > 0.15)" if conf_aud.get("is_eqq_imbalanced") else " (Satisfactory Empirical Q-Q Overlap)"
+                                st.markdown(f"**Ho-Imai-King-Stuart eQQ Balance:** Mean Diff = `{conf_aud.get('eqq_mean_diff', 0.0):.3f}` (Max = `{conf_aud.get('eqq_max_diff', 0.0):.3f}`){eqq_flag}")
+                            if conf_aud.get("lin_interaction_p") is not None:
+                                lin_flag = " ⚠️ Agnostic Effect Heterogeneity (p < 0.05)" if conf_aud.get("is_lin_heterogeneous") else " (Homogeneous Covariate Slopes)"
+                                st.markdown(f"**Winston Lin Centered Interaction:** t = `{conf_aud.get('lin_interaction_t', 0.0):.2f}` (p = `{conf_aud.get('lin_interaction_p', 0.0):.3e}`){lin_flag}")
+                            if conf_aud.get("rr_variance_ratio") is not None:
+                                rr_flag = " ⚠️ Residual Variance Imbalance (VR outside [0.8, 1.25])" if conf_aud.get("is_rr_variance_imbalanced") else " (Balanced Second-Order Residual Variance)"
+                                st.markdown(f"**Rosenbaum-Rubin Residual Variance:** VR = `{conf_aud.get('rr_variance_ratio', 0.0):.2f}` (p = `{conf_aud.get('rr_variance_p', 0.0):.3e}`){rr_flag}")
+                            if conf_aud.get("iw_quadratic_diff") is not None:
+                                iw_flag = " ⚠️ Severe Quadratic Imbalance (Δ_Z² > 0.25)" if conf_aud.get("is_iw_quadratic_excessive") else " (Adequate Quadratic Support Overlap)"
+                                st.markdown(f"**Imbens-Wooldridge Quadratic Balance:** Δ_Z² = `{conf_aud.get('iw_quadratic_diff', 0.0):.3f}`{iw_flag}")
+                            if conf_aud.get("hodges_lehmann_p") is not None:
+                                hl_flag = " ⚠️ Covariate Location Shift (p < 0.05)" if conf_aud.get("is_hl_imbalanced") else " (Balanced Non-Parametric Location)"
+                                st.markdown(f"**Rosenbaum Hodges-Lehmann Shift:** Δ_HL = `{conf_aud.get('hodges_lehmann_shift', 0.0):.3f}` (Z = `{conf_aud.get('hodges_lehmann_z', 0.0):.2f}`, p = `{conf_aud.get('hodges_lehmann_p', 0.0):.3e}`){hl_flag}")
+                            if conf_aud.get("frank_rir_pct") is not None:
+                                rir_flag = f" ⚠️ Extreme Causal Fragility (< 15%, {conf_aud.get('frank_rir_count', 0)} cases)" if conf_aud.get("is_rir_fragile") else f" (Robust Replacement Buffer, {conf_aud.get('frank_rir_count', 0)} cases)"
+                                st.markdown(f"**Frank Robustness of Inference to Replacement (RIR):** RIR = `{conf_aud.get('frank_rir_pct', 0.0):.1f}%`{rir_flag}")
+                            if conf_aud.get("imbens_contour_q") is not None:
+                                imb_flag = " ⚠️ Sensitive to Weak Unmeasured Confounder (q < 0.05)" if conf_aud.get("is_imbens_sensitive") else " (Robust to Moderate Confounding)"
+                                st.markdown(f"**Imbens Sensitivity Contour:** q = `{conf_aud.get('imbens_contour_q', 0.0):.3f}` (p = `{conf_aud.get('imbens_contour_p', 0.0):.3e}`){imb_flag}")
+                            if conf_aud.get("austin_stuart_masd") is not None:
+                                masd_flag = " ⚠️ Residual IPTW Imbalance (MASD > 0.10)" if conf_aud.get("is_austin_stuart_imbalanced") else " (Balanced under IPTW)"
+                                st.markdown(f"**Austin-Stuart IPTW Balance:** MASD = `{conf_aud.get('austin_stuart_masd', 0.0):.3f}` (p = `{conf_aud.get('austin_stuart_p', 0.0):.3e}`){masd_flag}")
+                            if conf_aud.get("kallus_gamma_crit") is not None:
+                                kallus_flag = " ⚠️ Sensitive to Bounded Confounding (Γ_crit < 1.30)" if conf_aud.get("is_kallus_sensitive") else " (Minimax Robust, Γ_crit ≥ 1.30)"
+                                st.markdown(f"**Kallus Minimax Confounding Bounds:** Γ_crit = `{conf_aud.get('kallus_gamma_crit', 0.0):.2f}` (Bias_max = `{conf_aud.get('kallus_bias_max', 0.0):.3f}`, β ∈ `[{conf_aud.get('kallus_bound_low', 0.0):.3f}, {conf_aud.get('kallus_bound_high', 0.0):.3f}]`){kallus_flag}")
+                            if conf_aud.get("cbps_overid_p") is not None:
+                                cbps_flag = " ⚠️ Moment Balance Rejected (p < 0.05)" if conf_aud.get("is_cbps_rejected") else " (Exact Moment Balance Verified)"
+                                st.markdown(f"**Imai-Ratkovic CBPS Balance Test:** J = `{conf_aud.get('cbps_overid_j', 0.0):.2f}` (p = `{conf_aud.get('cbps_overid_p', 0.0):.3e}`){cbps_flag}")
+                            if conf_aud.get("rosenbaum_silber_delta_crit") is not None:
+                                silber_flag = " ⚠️ Fragile to Hidden Bias Amplification (Δ_crit < 2.0)" if conf_aud.get("is_silber_sensitive") else " (Robust to Bias Amplification, Δ_crit ≥ 2.0)"
+                                st.markdown(f"**Rosenbaum-Silber Hidden Bias Amplification:** Δ_crit = `{conf_aud.get('rosenbaum_silber_delta_crit', 0.0):.2f}` (at Λ = `{conf_aud.get('rosenbaum_silber_lambda', 2.0):.1f}`){silber_flag}")
+                            if conf_aud.get("fogarty_gamma_crit") is not None:
+                                fogarty_flag = " ⚠️ Sensitive to Studentized Confounding (Γ_crit < 1.30)" if conf_aud.get("is_fogarty_sensitive") else " (Studentized Robust, Γ_crit ≥ 1.30)"
+                                st.markdown(f"**Fogarty Studentized Sensitivity Bounds:** Γ_crit = `{conf_aud.get('fogarty_gamma_crit', 0.0):.2f}` (t_sens = `{conf_aud.get('fogarty_studentized_t', 0.0):.2f}`){fogarty_flag}")
+                            if conf_aud.get("rosenbaum_attr_gamma_crit") is not None:
+                                attr_flag = " ⚠️ Fragile to Attributable Hidden Bias (Γ_attr < 1.25)" if conf_aud.get("is_rosenbaum_attr_sensitive") else " (Robust Attributable Effect, Γ_attr ≥ 1.25)"
+                                st.markdown(f"**Rosenbaum Attributable Sensitivity:** Γ_attr = `{conf_aud.get('rosenbaum_attr_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_attr_p_upper', 0.0):.3e}`){attr_flag}")
+                            if conf_aud.get("zubizarreta_sbw_cv") is not None:
+                                sbw_flag = " ⚠️ Severe Balancing Weight Dispersion (CV > 1.50)" if conf_aud.get("is_zubizarreta_imbalanced") else " (Balanced Covariate Weight Stability)"
+                                st.markdown(f"**Zubizarreta Stable Balancing Weights:** CV_w = `{conf_aud.get('zubizarreta_sbw_cv', 0.0):.2f}` (Eff Sample = `{conf_aud.get('zubizarreta_eff_sample_pct', 0.0):.1f}%`){sbw_flag}")
+                            if conf_aud.get("rosenbaum_design_sensitivity_gamma") is not None:
+                                des_flag = " ⚠️ Fragile Asymptotic Design (Γ_tilde < 1.30)" if conf_aud.get("is_design_fragile") else " (Asymptotically Robust Design, Γ_tilde ≥ 1.30)"
+                                st.markdown(f"**Rosenbaum Design Sensitivity Bounds:** Γ_tilde = `{conf_aud.get('rosenbaum_design_sensitivity_gamma', 0.0):.2f}` (μ/σ = `{conf_aud.get('rosenbaum_standardized_effect_mu_sigma', 0.0):.2f}`){des_flag}")
+                            if conf_aud.get("hosman_hansen_holland_delta") is not None:
+                                hhh_flag = " ⚠️ Sensitive to Modest Partial Confounding (δ < 0.15)" if conf_aud.get("is_hosman_sensitive") else " (Robust to Partial Confounding, δ ≥ 0.15)"
+                                st.markdown(f"**Hosman-Hansen-Holland Sensitivity Relation:** δ_HHH = `{conf_aud.get('hosman_hansen_holland_delta', 0.0):.3f}` (scale = `{conf_aud.get('hosman_hansen_holland_scale', 0.0):.3f}`){hhh_flag}")
+                            if conf_aud.get("rosenbaum_ef_gamma_crit") is not None:
+                                ef_flag = " ⚠️ Sensitive to Dual Evidence Confounding (Γ_EF < 1.30)" if conf_aud.get("is_rosenbaum_ef_fragile") else " (Robust Dual Evidence Reinforcement, Γ_EF ≥ 1.30)"
+                                st.markdown(f"**Rosenbaum Evidence Factors Sensitivity:** Γ_EF = `{conf_aud.get('rosenbaum_ef_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_ef_p_upper', 0.0):.3e}`){ef_flag}")
+                            if conf_aud.get("ho_imai_convex_hull_overlap") is not None:
+                                hull_flag = " ⚠️ Support Deficit / Extrapolation-Prone (OH_Hull < 80%)" if conf_aud.get("is_ho_imai_deficient") else " (Robust Counterfactual Support, OH_Hull ≥ 80%)"
+                                st.markdown(f"**Ho-Imai-King-Stuart Convex Hull Overlap:** OH_Hull = `{conf_aud.get('ho_imai_convex_hull_overlap', 0.0):.1%}` (Trimming Required = `{conf_aud.get('ho_imai_trim_fraction', 0.0):.1%}`){hull_flag}")
+                            if conf_aud.get("rosenbaum_diff_gamma_crit") is not None:
+                                diff_flag = " ⚠️ Sensitive to Differential Selection Bias (Γ_Diff < 1.30)" if conf_aud.get("is_rosenbaum_diff_fragile") else " (Robust Differential Comparison, Γ_Diff ≥ 1.30)"
+                                st.markdown(f"**Rosenbaum Differential Sensitivity:** Γ_Diff = `{conf_aud.get('rosenbaum_diff_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_diff_p_upper', 0.0):.3e}`){diff_flag}")
+                            if conf_aud.get("bitler_gelbach_hoynes_disparity") is not None:
+                                bgh_flag = f" ⚠️ Severe Quantile Disparity / Rank Disruption (Divergence = {conf_aud.get('bitler_gelbach_hoynes_max_q_divergence', 0.0):.1%})" if conf_aud.get("is_bgh_heterogeneous") else " (Homogeneous Quantile Treatment Impact)"
+                                st.markdown(f"**Bitler-Gelbach-Hoynes Quantile Disparity:** Δ_BGH = `{conf_aud.get('bitler_gelbach_hoynes_disparity', 0.0):.3f}`{bgh_flag}")
+                            if conf_aud.get("rosenbaum_dual_gamma_crit") is not None:
+                                dual_flag = " ⚠️ Sensitive to Dual-Control Selection Bias (Γ_Dual < 1.30)" if conf_aud.get("is_rosenbaum_dual_fragile") else " (Robust Dual-Control Comparison, Γ_Dual ≥ 1.30)"
+                                st.markdown(f"**Rosenbaum Dual-Control Sensitivity:** Γ_Dual = `{conf_aud.get('rosenbaum_dual_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_dual_p_upper', 0.0):.3e}`){dual_flag}")
+                            if conf_aud.get("hainmueller_eb_disparity") is not None:
+                                eb_flag = f" ⚠️ Moment Imbalance Distortion (Effective N = {conf_aud.get('hainmueller_eff_sample_pct', 0.0):.1f}%)" if conf_aud.get("is_entropy_balanced_fragile") else " (Robust Entropy Calibration)"
+                                st.markdown(f"**Hainmueller Entropy Balancing:** Δ_EB = `{conf_aud.get('hainmueller_eb_disparity', 0.0):.1%}`{eb_flag}")
+                            if conf_aud.get("rosenbaum_cm_gamma_crit") is not None:
+                                cm_flag = " ⚠️ Sensitive to Cross-Match Hidden Bias (Γ_CM < 1.30)" if conf_aud.get("is_rosenbaum_cm_fragile") else " (Robust Cross-Match Sensitivity, Γ_CM ≥ 1.30)"
+                                st.markdown(f"**Rosenbaum Cross-Match Sensitivity:** Γ_CM = `{conf_aud.get('rosenbaum_cm_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_cm_p_upper', 0.0):.3e}`){cm_flag}")
+                            if conf_aud.get("athey_imbens_disparity") is not None:
+                                ai_flag = f" ⚠️ Severe Partitioning Causal Disparity (Δ_AI = {conf_aud.get('athey_imbens_disparity', 0.0):.1%})" if conf_aud.get("is_athey_imbens_heterogeneous") else " (Homogeneous Causal Tree Effects)"
+                                st.markdown(f"**Athey-Imbens Causal Disparity:** Δ_AI = `{conf_aud.get('athey_imbens_disparity', 0.0):.1%}` (Leaves: [`{conf_aud.get('athey_imbens_tau_min', 0.0):.3f}`, `{conf_aud.get('athey_imbens_tau_max', 0.0):.3f}`]){ai_flag}")
+                            if conf_aud.get("rosenbaum_huber_gamma_crit") is not None:
+                                rh_flag = " ⚠️ Sensitive to M-Estimator Hidden Bias (Γ_HUB < 1.25)" if conf_aud.get("is_rosenbaum_huber_fragile") else " (Robust Huber M-Sensitivity, Γ_HUB ≥ 1.25)"
+                                st.markdown(f"**Rosenbaum Dynamic Huber M-Statistic:** Γ_HUB = `{conf_aud.get('rosenbaum_huber_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_huber_p_upper', 0.0):.3e}`){rh_flag}")
+                            if conf_aud.get("imai_king_stuart_disparity") is not None:
+                                iks_flag = f" ⚠️ Severe Quintile Disparity (Δ_IKS = {conf_aud.get('imai_king_stuart_disparity', 0.0):.1%})" if conf_aud.get("is_imai_king_stuart_fragile") else " (Balanced Confounder Quintiles)"
+                                st.markdown(f"**Imai-King-Stuart Balance & Disparity:** Δ_IKS = `{conf_aud.get('imai_king_stuart_disparity', 0.0):.1%}` (SMD_peak = `{conf_aud.get('imai_king_stuart_balance_smd', 0.0):.3f}`){iks_flag}")
+                            if conf_aud.get("rosenbaum_adaptive_gamma_crit") is not None:
+                                adap_flag = " ⚠️ Sensitive to Adaptive Rank Hidden Bias (Γ_ADAP < 1.25)" if conf_aud.get("is_rosenbaum_adaptive_fragile") else " (Robust Adaptive Rank Sensitivity, Γ_ADAP ≥ 1.25)"
+                                st.markdown(f"**Rosenbaum Adaptive Rank Sensitivity:** Γ_ADAP = `{conf_aud.get('rosenbaum_adaptive_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_adaptive_p_upper', 0.0):.3e}`){adap_flag}")
+                            if conf_aud.get("abadie_imbens_disparity") is not None:
+                                aim_flag = f" ⚠️ Severe Matching Discrepancy & Bias (Δ_AIM = {conf_aud.get('abadie_imbens_disparity', 0.0):.1%})" if conf_aud.get("is_abadie_imbens_fragile") else " (Balanced Bias-Corrected Matching)"
+                                st.markdown(f"**Abadie-Imbens Bias-Corrected Disparity:** Δ_AIM = `{conf_aud.get('abadie_imbens_disparity', 0.0):.1%}` (B_AIM = `{conf_aud.get('abadie_imbens_balance_smd', 0.0):.3f}`){aim_flag}")
+                            if conf_aud.get("rosenbaum_caliper_gamma_crit") is not None:
+                                cal_flag = " ⚠️ Sensitive to Caliper-Matched Hidden Bias (Γ_CAL < 1.25)" if conf_aud.get("is_rosenbaum_caliper_fragile") else " (Robust Caliper Design Sensitivity, Γ_CAL ≥ 1.25)"
+                                st.markdown(f"**Rosenbaum Caliper-Matched Sensitivity:** Γ_CAL = `{conf_aud.get('rosenbaum_caliper_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_caliper_p_upper', 0.0):.3e}`){cal_flag}")
+                            if conf_aud.get("hajek_ipw_discrepancy") is not None:
+                                hajek_flag = f" ⚠️ Severe IPW Discrepancy (Δ_IPW = {conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%})" if conf_aud.get("is_hajek_ipw_fragile") else " (Balanced IPW Concordance)"
+                                st.markdown(f"**Hájek Normalized IPW Disparity:** Δ_IPW = `{conf_aud.get('hajek_ipw_discrepancy', 0.0):.1%}` (τ_IPW = `{conf_aud.get('hajek_ipw_treatment_effect', 0.0):.4f}`){hajek_flag}")
+                            if conf_aud.get("rosenbaum_ttm_gamma_crit") is not None:
+                                ttm_flag = " ⚠️ Sensitive to Trimmed-Matching Hidden Bias (Γ_TTM < 1.25)" if conf_aud.get("is_rosenbaum_ttm_fragile") else " (Robust Trimmed-Matching Design Sensitivity, Γ_TTM ≥ 1.25)"
+                                st.markdown(f"**Rosenbaum Trimmed Matching Sensitivity:** Γ_TTM = `{conf_aud.get('rosenbaum_ttm_gamma_crit', 0.0):.2f}` (p_upper = `{conf_aud.get('rosenbaum_ttm_p_upper', 0.0):.3e}`){ttm_flag}")
+                            if conf_aud.get("hirano_imbens_ridder_discrepancy") is not None:
+                                hir_flag = f" ⚠️ Severe Spline IPW Disparity (Δ_HIR = {conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%})" if conf_aud.get("is_hirano_imbens_ridder_fragile") else " (Balanced Spline IPW Concordance)"
+                                st.markdown(f"**Hirano-Imbens-Ridder Spline IPW Disparity:** Δ_HIR = `{conf_aud.get('hirano_imbens_ridder_discrepancy', 0.0):.1%}` (τ_HIR = `{conf_aud.get('hirano_imbens_ridder_tau', 0.0):.4f}`){hir_flag}")
+                            if conf_aud.get("rosenbaum_hl_gamma_crit") is not None:
+                                hl_flag = " ⚠️ Sensitive to Hodges-Lehmann Hidden Bias (Γ_HL < 1.25)" if conf_aud.get("is_rosenbaum_hl_fragile") else " (Robust Hodges-Lehmann Effect Bound, Γ_HL ≥ 1.25)"
+                                int_str = f"[{conf_aud.get('rosenbaum_hl_tau_min', 0.0):.4f}, {conf_aud.get('rosenbaum_hl_tau_max', 0.0):.4f}]"
+                                st.markdown(f"**Rosenbaum Hodges-Lehmann Sensitivity:** Γ_HL = `{conf_aud.get('rosenbaum_hl_gamma_crit', 0.0):.2f}` (interval = `{int_str}`){hl_flag}")
+                            if conf_aud.get("hernan_robins_msm_disparity") is not None:
+                                msm_flag = f" ⚠️ Severe Stabilized MSM Disparity (Δ_MSM = {conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%})" if conf_aud.get("is_hernan_robins_msm_fragile") else " (Balanced Stabilized MSM Concordance)"
+                                st.markdown(f"**Hernán-Robins Stabilized MSM Disparity:** Δ_MSM = `{conf_aud.get('hernan_robins_msm_disparity', 0.0):.1%}` (τ_MSM = `{conf_aud.get('hernan_robins_msm_effect', 0.0):.4f}`){msm_flag}")
+                            if conf_aud.get("frank_itcv") is not None:
+                                itcv_flag = " ⚠️ ITCV Exceeded" if conf_aud.get("is_itcv_exceeded") else " (Below ITCV)"
+                                st.markdown(f"**Frank's ITCV Threshold:** ITCV = `{conf_aud['frank_itcv']:.3f}` (Impact = `{conf_aud.get('frank_observed_impact', 0.0):.3f}`){itcv_flag}")
+                            if conf_aud.get("akaike_model_weight") is not None:
+                                st.markdown(f"**Akaike Model Selection:** w_AIC = `{conf_aud['akaike_model_weight']:.3f}` (ΔAIC = `{conf_aud.get('akaike_delta_aic', 0.0):+.2f}`, ER = `{conf_aud.get('akaike_evidence_ratio', 0.0):.2f}`)")
+                            if conf_aud.get("top_confounder_vif") is not None:
+                                vif_flag = " ⚠️ High Collinearity" if conf_aud.get("is_collinear") else ""
+                                st.markdown(f"**Confounder VIF Collinearity:** `{conf_aud['top_confounder_vif']:.2f}`{vif_flag}")
+                            if conf_aud.get("robustness_value") is not None:
+                                rcrit_s = f" (R²crit = `{conf_aud.get('cinelli_hazlett_rcrit', 0.0):.2f}`)" if conf_aud.get("cinelli_hazlett_rcrit") is not None else ""
+                                st.markdown(f"**Cinelli-Hazlett Robustness Value:** RV_q=1 = `{conf_aud['robustness_value']:.2f}` (RV_α = `{conf_aud.get('robustness_value_alpha', 0.0):.2f}`){rcrit_s}")
+                            if conf_aud.get("cohens_f2") is not None:
+                                f2_flag = " ⚠️ Negligible" if conf_aud["cohens_f2"] < 0.02 else " (Substantial)"
+                                st.markdown(f"**Cohen's f² Partial Effect Size:** f² = `{conf_aud['cohens_f2']:.3f}`{f2_flag}")
+                            if conf_aud.get("sobel_p") is not None:
+                                st.markdown(f"**Sobel Mediation Test:** `p = {conf_aud['sobel_p']:.3e}` ({conf_aud.get('proportion_mediated', 0.0):.1f}% mediated by `{conf_aud.get('top_confounder')}`)")
+                            if conf_aud.get("bayes_factor_bf10") is not None:
+                                st.markdown(f"**Kass-Raftery Bayes Factor:** BF_10 = `{conf_aud['bayes_factor_bf10']:.2f}` (ΔBIC = `{conf_aud.get('bic_delta', 0.0):+.2f}`)")
+                            if conf_aud.get("ramsey_reset_p") is not None:
+                                res_flag = " ⚠️ Functional Misspecification" if conf_aud.get("is_reset_misspecified") else " (Well-Specified)"
+                                st.markdown(f"**Ramsey RESET Test:** F = `{conf_aud.get('ramsey_reset_f', 0.0):.2f}` (p = `{conf_aud['ramsey_reset_p']:.3e}`){res_flag}")
+                            if conf_aud.get("oster_delta") is not None:
+                                ost_flag = " (Robust to unobservables)" if abs(conf_aud["oster_delta"]) >= 1.0 else " ⚠️ Vulnerable"
+                                st.markdown(f"**Oster Selection Bound:** `δ* = {conf_aud['oster_delta']:.2f}`{ost_flag}")
+
+                            stab_aud = audit.get("stability_audit", {})
+                            if stab_aud.get("sign_invariance_prob") is not None:
+                                st.markdown(f"**Sign Invariance Probability:** `P(sign) = {stab_aud['sign_invariance_prob']:.1%}`")
+                            if stab_aud.get("max_cooks_distance") is not None and stab_aud.get("max_cooks_distance", 0) > 0:
+                                st.markdown(f"**Cook's Distance Influence:** Max `D_i = {stab_aud['max_cooks_distance']:.3f}` ({stab_aud.get('cooks_outlier_count', 0)} points > 4/n, shift = `{stab_aud.get('cooks_statistic_shift', 0.0):.4f}`)")
+                            if stab_aud.get("max_dffits") is not None and stab_aud.get("max_dffits", 0) > 0:
+                                st.markdown(f"**DFFITS Regression Influence:** Max |DFFITS| = `{stab_aud['max_dffits']:.3f}` ({stab_aud.get('dffits_outlier_count', 0)} points > 2√(p/n))")
+                            if stab_aud.get("max_dfbetas") is not None and stab_aud.get("max_dfbetas", 0) > 0:
+                                st.markdown(f"**DFBETAS Slope Influence:** Max |DFBETAS| = `{stab_aud['max_dfbetas']:.3f}` ({stab_aud.get('dfbetas_outlier_count', 0)} points > 2/√n)")
+                            if stab_aud.get("permutation_p_value") is not None:
+                                st.markdown(f"**Permutation Shuffle Test:** `p_perm = {stab_aud['permutation_p_value']:.3e}`")
+                            if stab_aud.get("breusch_pagan_p") is not None:
+                                bp_flag = " ⚠️ Heteroscedastic" if stab_aud.get("is_heteroscedastic") else " (Homoscedastic)"
+                                st.markdown(f"**Breusch-Pagan Test:** LM = `{stab_aud.get('breusch_pagan_lm', 0.0):.2f}` (p = `{stab_aud['breusch_pagan_p']:.3e}`){bp_flag}")
+                            if stab_aud.get("hc3_robust_p") is not None:
+                                hc3_flag = " ⚠️ Significance Lost" if stab_aud.get("hc3_significance_lost") else " (Robust)"
+                                st.markdown(f"**MacKinnon-White HC3 Robust Standard Error:** SE_HC3 = `{stab_aud.get('hc3_robust_se', 0.0):.4f}` (p = `{stab_aud['hc3_robust_p']:.3e}`){hc3_flag}")
+                            if stab_aud.get("durbin_watson_stat") is not None:
+                                dw_flag = " ⚠️ Serial Correlation" if stab_aud.get("has_serial_correlation") else " (Independent)"
+                                st.markdown(f"**Durbin-Watson Serial Test:** DW = `{stab_aud['durbin_watson_stat']:.2f}`{dw_flag}")
+                            if stab_aud.get("jarque_bera_p") is not None:
+                                jb_flag = " ⚠️ Non-Gaussian" if stab_aud.get("is_non_normal") else " (Normal)"
+                                st.markdown(f"**Jarque-Bera Normality Test:** JB = `{stab_aud.get('jarque_bera_stat', 0.0):.2f}` (p = `{stab_aud['jarque_bera_p']:.3e}`){jb_flag}")
+                            if stab_aud.get("quantile_discrepancy_index") is not None:
+                                qdi_flag_str = " ⚠️ High Discrepancy" if stab_aud.get("qdi_flag") else " (Uniform)"
+                                st.markdown(f"**Quantile Discrepancy Index:** QDI = `{stab_aud['quantile_discrepancy_index']:.2f}`{qdi_flag_str}")
+                            if stab_aud.get("rank_discrepancy") is not None:
+                                st.markdown(f"**Spearman Rank Discrepancy:** `Δr = {stab_aud['rank_discrepancy']:.3f}` (ρ = `{stab_aud.get('spearman_rho', 0.0):.3f}`)")
+                            if stab_aud.get("theil_sen_discrepancy") is not None:
+                                ts_flag = " ⚠️ High Discrepancy" if stab_aud["theil_sen_discrepancy"] > 0.20 else " (Concordant)"
+                                st.markdown(f"**Theil-Sen Robust Slope:** β_TS = `{stab_aud.get('theil_sen_slope', 0.0):.4f}` (Δ_TS = `{stab_aud['theil_sen_discrepancy']:.1%}`){ts_flag}")
+                            if stab_aud.get("bca_ci_low") is not None:
+                                bca_flag = " ⚠️ Crosses Zero" if stab_aud.get("bca_zero_crossing") else " (Stable Non-Zero)"
+                                st.markdown(f"**BCa Bootstrap 95% CI:** [`{stab_aud['bca_ci_low']:.4f}`, `{stab_aud.get('bca_ci_high', 0.0):.4f}`]{bca_flag}")
+                            if stab_aud.get("max_leverage") is not None and stab_aud.get("max_leverage", 0) > 0:
+                                st.markdown(f"**Outlier Leverage:** Max `h_ii = {stab_aud['max_leverage']:.4f}` ({stab_aud.get('high_leverage_points', 0)} high-leverage points)")
+                            if stab_aud.get("chow_p_value") is not None:
+                                chow_flag = " ⚠️ Structural Break Detected" if stab_aud.get("has_structural_break") else " (Parameter Invariant)"
+                                st.markdown(f"**Chow Structural Break Test:** F = `{stab_aud.get('chow_f_stat', 0.0):.2f}` (p = `{stab_aud['chow_p_value']:.3e}`){chow_flag}")
+                            if stab_aud.get("type_m_exaggeration_ratio") is not None:
+                                tm_flag = " ⚠️ Winner's Curse Vulnerable" if stab_aud.get("is_type_m_vulnerable") else " (Stable Effect Size)"
+                                st.markdown(f"**Gelman-Carlin Design Analysis:** Type M = `{stab_aud['type_m_exaggeration_ratio']:.2f}x` (Type S = `{stab_aud.get('type_s_error_prob', 0.0):.1%}`, Power = `{stab_aud.get('retrodesign_power', 0.0):.1%}`){tm_flag}")
+                            if stab_aud.get("andrews_sup_w") is not None:
+                                and_flag = f" ⚠️ Unknown Break at τ* = `{stab_aud.get('andrews_break_fraction', 0.0):.1%}`" if stab_aud.get("has_unknown_structural_break") else f" (Parameter Constant along Regressor, τ* = `{stab_aud.get('andrews_break_fraction', 0.0):.1%}`)"
+                                st.markdown(f"**Andrews Sup-Wald Unknown Break Test:** Sup W = `{stab_aud['andrews_sup_w']:.2f}` (p = `{stab_aud.get('andrews_p_value', 0.0):.3e}`){and_flag}")
+                            if stab_aud.get("cusum_stat") is not None:
+                                cusum_flag = " ⚠️ Parameter Drift Detected (S > 0.948)" if stab_aud.get("has_cusum_instability") else " (Stable Recursive Path)"
+                                st.markdown(f"**Brown-Durbin-Evans CUSUM Drift:** S = `{stab_aud.get('cusum_stat', 0.0):.3f}` (p ≈ `{stab_aud.get('cusum_p_approx', 0.0):.3e}`){cusum_flag}")
+                            if stab_aud.get("koenker_p_value") is not None:
+                                koen_flag = " ⚠️ Heteroscedastic" if stab_aud.get("is_koenker_heteroscedastic") else " (Homoscedastic)"
+                                st.markdown(f"**Koenker Studentized Breusch-Pagan Test:** LM = `{stab_aud.get('koenker_lm_stat', 0.0):.2f}` (p = `{stab_aud['koenker_p_value']:.3e}`){koen_flag}")
+                            if stab_aud.get("harvey_collier_p") is not None:
+                                hc_flag = " ⚠️ Functional Curvature (p < 0.05)" if stab_aud.get("has_harvey_collier_nonlinearity") else " (Linear Specification Sound)"
+                                st.markdown(f"**Harvey-Collier Linearity Test:** t = `{stab_aud.get('harvey_collier_t', 0.0):.2f}` (p = `{stab_aud.get('harvey_collier_p', 0.0):.3e}`){hc_flag}")
+                            if stab_aud.get("huber_slope_discrepancy") is not None:
+                                hub_flag = " ⚠️ High Outlier Contamination" if stab_aud.get("is_huber_outlier_distorted") else " (Robust to Outliers)"
+                                st.markdown(f"**Huber Robust M-Slope Discrepancy:** β_Huber = `{stab_aud.get('huber_m_slope', 0.0):.4f}` (Δ = `{stab_aud.get('huber_slope_discrepancy', 0.0):.1%}`){hub_flag}")
+                            if stab_aud.get("cusumsq_stat") is not None:
+                                cusumsq_flag = f" ⚠️ Variance Instability (W > {stab_aud.get('cusumsq_critical_val', 0.0):.3f})" if stab_aud.get("has_cusumsq_instability") else f" (Variance Constancy, W ≤ {stab_aud.get('cusumsq_critical_val', 0.0):.3f})"
+                                st.markdown(f"**CUSUM of Squares Test:** W = `{stab_aud.get('cusumsq_stat', 0.0):.3f}` (crit = `{stab_aud.get('cusumsq_critical_val', 0.0):.3f}`){cusumsq_flag}")
+                            if stab_aud.get("lts_slope_discrepancy") is not None:
+                                lts_flag = " ⚠️ High-Breakdown Leverage Distortion" if stab_aud.get("is_lts_outlier_distorted") else " (Resistant to Outliers)"
+                                st.markdown(f"**Least Trimmed Squares (LTS) Slope:** β_LTS = `{stab_aud.get('lts_slope', 0.0):.4f}` (Δ_LTS = `{stab_aud.get('lts_slope_discrepancy', 0.0):.1%}`){lts_flag}")
+                            if stab_aud.get("siegel_slope_discrepancy") is not None:
+                                sieg_flag = " ⚠️ 50% Breakdown Outlier Contamination" if stab_aud.get("is_siegel_outlier_distorted") else " (Robust to Gross Outliers)"
+                                st.markdown(f"**Siegel Repeated Medians Robust Slope:** β_Siegel = `{stab_aud.get('siegel_slope', 0.0):.4f}` (Δ_Siegel = `{stab_aud.get('siegel_slope_discrepancy', 0.0):.1%}`){sieg_flag}")
+                            if stab_aud.get("breusch_godfrey_p") is not None:
+                                bg_flag = f" ⚠️ Higher-Order Autocorrelation (p = {stab_aud['breusch_godfrey_p']:.3e})" if stab_aud.get("has_higher_order_autocorrelation") else f" (Independent Residuals, p = {stab_aud['breusch_godfrey_p']:.3e})"
+                                st.markdown(f"**Breusch-Godfrey Serial Correlation Test:** LM = `{stab_aud.get('breusch_godfrey_lm', 0.0):.2f}` (p = `{stab_aud['breusch_godfrey_p']:.3e}`){bg_flag}")
+                            if stab_aud.get("runs_test_p") is not None:
+                                runs_flag = f" ⚠️ Non-Random Residual Drift (p = {stab_aud['runs_test_p']:.3e})" if stab_aud.get("has_runs_nonrandomness") else f" (Independent Residuals, p = {stab_aud['runs_test_p']:.3e})"
+                                st.markdown(f"**Wald-Wolfowitz Runs Test:** Z = `{stab_aud.get('runs_test_z', 0.0):.2f}` (p = `{stab_aud['runs_test_p']:.3e}`){runs_flag}")
+                            if stab_aud.get("kendall_discrepancy") is not None:
+                                kend_flag = " ⚠️ Leverage Distortion / Rank Discrepancy" if stab_aud.get("is_kendall_distorted") else " (Robust Concordance)"
+                                st.markdown(f"**Kendall Tau-b Rank Concordance:** τ_b = `{stab_aud.get('kendall_tau_b', 0.0):.4f}` (Δ_Kendall = `{stab_aud.get('kendall_discrepancy', 0.0):.1%}`){kend_flag}")
+                            if stab_aud.get("goldfeld_quandt_p") is not None:
+                                gq_flag = f" ⚠️ Regime Heteroskedasticity (p = {stab_aud['goldfeld_quandt_p']:.3e})" if stab_aud.get("has_goldfeld_quandt_heteroskedasticity") else f" (Homoscedastic Regimes, p = {stab_aud['goldfeld_quandt_p']:.3e})"
+                                st.markdown(f"**Goldfeld-Quandt Heteroskedasticity:** F = `{stab_aud.get('goldfeld_quandt_f', 0.0):.2f}` (p = `{stab_aud['goldfeld_quandt_p']:.3e}`){gq_flag}")
+                            if stab_aud.get("shapiro_francia_p") is not None:
+                                sf_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['shapiro_francia_p']:.3e})" if stab_aud.get("is_shapiro_francia_non_normal") else f" (Gaussian Residuals, p = {stab_aud['shapiro_francia_p']:.3e})"
+                                st.markdown(f"**Shapiro-Francia Residual Normality:** W' = `{stab_aud.get('shapiro_francia_w', 0.0):.4f}` (p = `{stab_aud['shapiro_francia_p']:.3e}`){sf_flag}")
+                            if stab_aud.get("dagostino_pearson_p") is not None:
+                                dp_flag = f" ⚠️ Non-Gaussian Skew/Kurtosis (p = {stab_aud['dagostino_pearson_p']:.3e})" if stab_aud.get("is_dagostino_non_normal") else f" (Gaussian Skew/Kurtosis, p = {stab_aud['dagostino_pearson_p']:.3e})"
+                                st.markdown(f"**D'Agostino-Pearson Omnibus Normality:** K² = `{stab_aud.get('dagostino_pearson_k2', 0.0):.2f}` (p = `{stab_aud['dagostino_pearson_p']:.3e}`){dp_flag}")
+                            if stab_aud.get("glejser_p_value") is not None:
+                                gl_flag = f" ⚠️ Scale Dispersion Scales with X (p = {stab_aud['glejser_p_value']:.3e})" if stab_aud.get("has_glejser_heteroskedasticity") else f" (Homoscedastic Error Spread, p = {stab_aud['glejser_p_value']:.3e})"
+                                st.markdown(f"**Glejser Heteroskedasticity Test:** t = `{stab_aud.get('glejser_t_stat', 0.0):.2f}` (p = `{stab_aud['glejser_p_value']:.3e}`){gl_flag}")
+                            if stab_aud.get("anderson_darling_stat") is not None:
+                                ad_flag = f" ⚠️ Heavy Tail Non-Gaussianity (A² > {stab_aud.get('anderson_darling_crit', 0.75):.3f})" if stab_aud.get("is_anderson_non_normal") else f" (Normal Empirical CDF, A² = {stab_aud['anderson_darling_stat']:.3f})"
+                                st.markdown(f"**Anderson-Darling EDF Normality:** A² = `{stab_aud['anderson_darling_stat']:.3f}` (5% crit = `{stab_aud.get('anderson_darling_crit', 0.75):.3f}`){ad_flag}")
+                            if stab_aud.get("harvey_lm_p") is not None:
+                                harv_flag = f" ⚠️ Multiplicative Heteroskedasticity (p = {stab_aud['harvey_lm_p']:.3e})" if stab_aud.get("has_harvey_heteroskedasticity") else f" (Homoscedastic Log Variance, p = {stab_aud['harvey_lm_p']:.3e})"
+                                st.markdown(f"**Harvey Multiplicative Heteroskedasticity:** LM = `{stab_aud.get('harvey_lm_stat', 0.0):.2f}` (p = `{stab_aud['harvey_lm_p']:.3e}`){harv_flag}")
+                            if stab_aud.get("lilliefors_p_value") is not None:
+                                lill_flag = f" ⚠️ Composite Non-Gaussian Residuals (p = {stab_aud['lilliefors_p_value']:.3e})" if stab_aud.get("is_lilliefors_non_normal") else f" (Normal Empirical Residuals, p = {stab_aud['lilliefors_p_value']:.3e})"
+                                st.markdown(f"**Lilliefors Composite Normality:** D = `{stab_aud.get('lilliefors_stat', 0.0):.3f}` (p = `{stab_aud['lilliefors_p_value']:.3e}`){lill_flag}")
+                            if stab_aud.get("park_p_value") is not None:
+                                park_flag = f" ⚠️ Log-Linear Heteroskedasticity (p = {stab_aud['park_p_value']:.3e})" if stab_aud.get("has_park_heteroskedasticity") else f" (Homoscedastic Log Error Variance, p = {stab_aud['park_p_value']:.3e})"
+                                st.markdown(f"**Park Log-Linear Heteroskedasticity:** t = `{stab_aud.get('park_t_stat', 0.0):.2f}` (p = `{stab_aud['park_p_value']:.3e}`){park_flag}")
+                            if stab_aud.get("cramer_von_mises_p") is not None:
+                                cvm_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['cramer_von_mises_p']:.3e})" if stab_aud.get("is_cvm_non_normal") else f" (Normal Empirical Residuals, p = {stab_aud['cramer_von_mises_p']:.3e})"
+                                st.markdown(f"**Cramér-von Mises Normality:** W² = `{stab_aud.get('cramer_von_mises_w2', 0.0):.3f}` (p = `{stab_aud['cramer_von_mises_p']:.3e}`){cvm_flag}")
+                            if stab_aud.get("cook_weisberg_p") is not None:
+                                cw_flag = f" ⚠️ Fitted-Value Heteroskedasticity (p = {stab_aud['cook_weisberg_p']:.3e})" if stab_aud.get("has_cook_weisberg_heteroskedasticity") else f" (Homoscedastic Fitted Spread, p = {stab_aud['cook_weisberg_p']:.3e})"
+                                st.markdown(f"**Cook-Weisberg Heteroskedasticity:** S = `{stab_aud.get('cook_weisberg_score', 0.0):.2f}` (p = `{stab_aud['cook_weisberg_p']:.3e}`){cw_flag}")
+                            if stab_aud.get("kuiper_p_value") is not None:
+                                kuiper_flag = f" ⚠️ Invariant Non-Gaussian Residuals (V* = {stab_aud.get('kuiper_v_star', 0.0):.3f})" if stab_aud.get("is_kuiper_non_normal") else f" (Invariant Gaussian Residuals, p = {stab_aud['kuiper_p_value']:.3e})"
+                                st.markdown(f"**Kuiper Invariant EDF Normality:** V = `{stab_aud.get('kuiper_v_stat', 0.0):.3f}` (V* = `{stab_aud.get('kuiper_v_star', 0.0):.3f}`, p = `{stab_aud['kuiper_p_value']:.3e}`){kuiper_flag}")
+                            if stab_aud.get("max_covratio_dev") is not None:
+                                covr_flag = f" ⚠️ Precision Degradation ({stab_aud.get('covratio_outlier_count', 0)} influential)" if stab_aud.get("is_covratio_influential") else " (Stable Covariance Precision)"
+                                st.markdown(f"**Belsley COVRATIO Covariance Influence:** Max |COVRATIO - 1| = `{stab_aud.get('max_covratio_dev', 0.0):.3f}`{covr_flag}")
+                            if stab_aud.get("hosking_l_p") is not None:
+                                hosk_flag = f" ⚠️ Non-Gaussian L-Moments (p = {stab_aud['hosking_l_p']:.3e})" if stab_aud.get("is_hosking_non_normal") else f" (Gaussian L-Moments Fit, p = {stab_aud['hosking_l_p']:.3e})"
+                                st.markdown(f"**Hosking L-Moments Ratio Normality:** L = `{stab_aud.get('hosking_l_stat', 0.0):.2f}` (p = `{stab_aud['hosking_l_p']:.3e}`){hosk_flag}")
+                            if stab_aud.get("max_atkinson_distance") is not None:
+                                atk_flag = f" ⚠️ Leverage-Amplified Influence ({stab_aud.get('atkinson_outlier_count', 0)} influential)" if stab_aud.get("is_atkinson_influential") else " (Bounded Atkinson Influence)"
+                                st.markdown(f"**Atkinson Modified Influence:** Max A = `{stab_aud.get('max_atkinson_distance', 0.0):.2f}`{atk_flag}")
+                            if stab_aud.get("shapiro_wilk_p") is not None:
+                                sw_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['shapiro_wilk_p']:.3e})" if stab_aud.get("is_shapiro_wilk_non_normal") else f" (Normal Gaussian Fit, p = {stab_aud['shapiro_wilk_p']:.3e})"
+                                st.markdown(f"**Shapiro-Wilk Omnibus Normality:** W = `{stab_aud.get('shapiro_wilk_w', 0.0):.4f}` (p = `{stab_aud['shapiro_wilk_p']:.3e}`){sw_flag}")
+                            if stab_aud.get("max_hadi_influence") is not None:
+                                hadi_flag = f" ⚠️ Potential Influence Outliers ({stab_aud.get('hadi_outlier_count', 0)} influential)" if stab_aud.get("is_hadi_influential") else " (Bounded Potential Influence)"
+                                st.markdown(f"**Hadi Potential Influence:** Max H² = `{stab_aud.get('max_hadi_influence', 0.0):.2f}`{hadi_flag}")
+                            if stab_aud.get("doornik_hansen_p") is not None:
+                                dh_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['doornik_hansen_p']:.3e})" if stab_aud.get("is_doornik_hansen_non_normal") else f" (Normal Gaussian Fit, p = {stab_aud['doornik_hansen_p']:.3e})"
+                                st.markdown(f"**Doornik-Hansen Omnibus Normality:** E_DH = `{stab_aud.get('doornik_hansen_stat', 0.0):.2f}` (p = `{stab_aud['doornik_hansen_p']:.3e}`){dh_flag}")
+                            if stab_aud.get("max_welsch_distance") is not None:
+                                welsch_flag = f" ⚠️ Leverage-Weighted Distance Outliers ({stab_aud.get('welsch_outlier_count', 0)} influential)" if stab_aud.get("is_welsch_influential") else " (Bounded Welsch Distance)"
+                                st.markdown(f"**Welsch Distance Influence:** Max W = `{stab_aud.get('max_welsch_distance', 0.0):.2f}`{welsch_flag}")
+                            if stab_aud.get("gel_gastwirth_p") is not None:
+                                rjb_flag = f" ⚠️ Non-Gaussian Residuals (p = {stab_aud['gel_gastwirth_p']:.3e})" if stab_aud.get("is_rjb_non_normal") else f" (Normal Gaussian Residuals, p = {stab_aud['gel_gastwirth_p']:.3e})"
+                                st.markdown(f"**Gel-Gastwirth Robust Jarque-Bera (RJB):** RJB = `{stab_aud.get('gel_gastwirth_rjb', 0.0):.2f}` (p = `{stab_aud['gel_gastwirth_p']:.3e}`){rjb_flag}")
+                            if stab_aud.get("max_pena_influence") is not None:
+                                pena_flag = f" ⚠️ Projection Subspace Outliers ({stab_aud.get('pena_outlier_count', 0)} influential)" if stab_aud.get("is_pena_influential") else " (Bounded Peña Influence)"
+                                st.markdown(f"**Daniel Peña Influence Diagnostic:** Max P = `{stab_aud.get('max_pena_influence', 0.0):.3f}`{pena_flag}")
+                            if stab_aud.get("szroeter_p_value") is not None:
+                                sz_flag = f" ⚠️ Monotonic Variance Expansion (p = {stab_aud['szroeter_p_value']:.3e})" if stab_aud.get("is_szroeter_heteroskedastic") else " (Rank Homoskedastic)"
+                                st.markdown(f"**Szroeter Monotonic Homoskedasticity:** Q = `{stab_aud.get('szroeter_stat_q', 0.0):.3f}` (Z = `{stab_aud.get('szroeter_stat_z', 0.0):.2f}`, p = `{stab_aud['szroeter_p_value']:.3e}`){sz_flag}")
+                            if stab_aud.get("max_ap_deviation") is not None:
+                                ap_flag = f" ⚠️ Ellipsoid Volume Shrinkage ({stab_aud.get('ap_outlier_count', 0)} influential)" if stab_aud.get("is_ap_influential") else " (Bounded Ellipsoid Shrinkage)"
+                                st.markdown(f"**Andrews-Pregibon Ellipsoid Influence:** Max Δ_AP = `{stab_aud.get('max_ap_deviation', 0.0):.3f}`{ap_flag}")
+                            if stab_aud.get("anscombe_glynn_p") is not None:
+                                ag_flag = f" ⚠️ Significant Residual Kurtosis (p = {stab_aud['anscombe_glynn_p']:.3e})" if stab_aud.get("is_anscombe_glynn_non_normal") else " (Gaussian Error Kurtosis)"
+                                st.markdown(f"**Anscombe-Glynn Kurtosis Test:** Z_AG = `{stab_aud.get('anscombe_glynn_z', 0.0):.2f}` (p = `{stab_aud['anscombe_glynn_p']:.3e}`){ag_flag}")
+                            if stab_aud.get("scale_inflation_ratio_qn") is not None:
+                                qn_flag = f" ⚠️ Scale Inflation by Outliers (SIR = {stab_aud['scale_inflation_ratio_qn']:.2f}x > 1.30)" if stab_aud.get("is_qn_inflated") else " (Stable Robust Scale)"
+                                st.markdown(f"**Rousseeuw-Croux Q_n Scale Estimator:** Q_n = `{stab_aud.get('rousseeuw_croux_qn', 0.0):.4f}` (SIR = `{stab_aud.get('scale_inflation_ratio_qn', 0.0):.2f}x`){qn_flag}")
+                            if stab_aud.get("epps_pulley_p") is not None:
+                                ep_flag = f" ⚠️ Significant Fourier Non-Normality (p = {stab_aud['epps_pulley_p']:.3e})" if stab_aud.get("is_epps_pulley_non_normal") else " (Gaussian Characteristic Function Validated)"
+                                st.markdown(f"**Epps-Pulley Characteristic Function Test:** T_EP = `{stab_aud.get('epps_pulley_stat', 0.0):.3f}` (p = `{stab_aud['epps_pulley_p']:.3e}`){ep_flag}")
+                            if stab_aud.get("max_chatterjee_hadi_influence") is not None:
+                                ch_flag = f" ⚠️ Compounding Leverage-Residual Outlier ({stab_aud.get('chatterjee_hadi_outlier_count', 0)} influential)" if stab_aud.get("is_chatterjee_hadi_influential") else " (Bounded Joint Influence)"
+                                st.markdown(f"**Chatterjee-Hadi Unified Influence Measure:** Max H^2 = `{stab_aud.get('max_chatterjee_hadi_influence', 0.0):.3f}`{ch_flag}")
+                            if stab_aud.get("baringhaus_henze_p") is not None:
+                                bh_flag = f" ⚠️ Significant Fourier Non-Normality (p = {stab_aud['baringhaus_henze_p']:.3e})" if stab_aud.get("is_baringhaus_henze_non_normal") else " (Gaussian Characteristic Function Validated)"
+                                st.markdown(f"**Baringhaus-Henze-Zirkler Normality Test:** T_BHZ = `{stab_aud.get('baringhaus_henze_stat', 0.0):.3f}` (p = `{stab_aud['baringhaus_henze_p']:.3e}`){bh_flag}")
+                            if stab_aud.get("max_gray_ling_influence") is not None:
+                                gl_flag = f" ⚠️ Joint Leverage-Residual Outlier ({stab_aud.get('gray_ling_outlier_count', 0)} influential)" if stab_aud.get("is_gray_ling_influential") else " (Bounded Joint Influence)"
+                                st.markdown(f"**Gray-Ling Leverage-Residual Influence:** Max LR = `{stab_aud.get('max_gray_ling_influence', 0.0):.3f}`{gl_flag}")
+                            if stab_aud.get("vasicek_entropy_p") is not None:
+                                vas_flag = f" ⚠️ Significant Entropy Departure (p = {stab_aud['vasicek_entropy_p']:.3e})" if stab_aud.get("is_vasicek_non_normal") else " (Gaussian Residual Entropy Validated)"
+                                st.markdown(f"**Vasicek Sample Entropy Normality:** K_mn = `{stab_aud.get('vasicek_entropy_stat', 0.0):.3f}` (p = `{stab_aud['vasicek_entropy_p']:.3e}`){vas_flag}")
+                            if stab_aud.get("rousseeuw_zomeren_max_rdz") is not None:
+                                rdz_flag = f" ⚠️ High-Leverage Robust Distance Outlier ({stab_aud.get('rousseeuw_zomeren_outlier_count', 0)} influential)" if stab_aud.get("is_rousseeuw_zomeren_influential") else " (Bounded Robust Distance)"
+                                st.markdown(f"**Rousseeuw-van Zomeren Robust Distance:** Max RDZ = `{stab_aud.get('rousseeuw_zomeren_max_rdz', 0.0):.3f}`{rdz_flag}")
+                            if stab_aud.get("zhang_zk_p_value") is not None:
+                                zhang_flag = f" ⚠️ Significant Empirical Likelihood Non-Normality (p = {stab_aud['zhang_zk_p_value']:.3e})" if stab_aud.get("is_zhang_non_normal") else " (Gaussian Empirical Likelihood Validated)"
+                                st.markdown(f"**Zhang Empirical Likelihood Normality:** Z_K = `{stab_aud.get('zhang_zk_stat', 0.0):.3f}` (p = `{stab_aud['zhang_zk_p_value']:.3e}`){zhang_flag}")
+                            if stab_aud.get("bacon_max_distance") is not None:
+                                bacon_flag = f" ⚠️ Unmasked Multivariate Leverage Outliers ({stab_aud.get('bacon_outlier_count', 0)} influential)" if stab_aud.get("is_bacon_influential") else " (Bounded Adaptive Distances)"
+                                st.markdown(f"**BACON Adaptive Outlier Diagnostic:** Max Dist = `{stab_aud.get('bacon_max_distance', 0.0):.3f}`{bacon_flag}")
+                            if stab_aud.get("lin_mudholkar_p_value") is not None:
+                                lm_flag = f" ⚠️ Significant Mean-Variance Dependence / Non-Normal (p = {stab_aud['lin_mudholkar_p_value']:.3e})" if stab_aud.get("is_lin_mudholkar_non_normal") else " (Gaussian Independence Confirmed)"
+                                st.markdown(f"**Lin-Mudholkar Normality:** Z_LM = `{stab_aud.get('lin_mudholkar_stat_z', 0.0):.3f}` (p = `{stab_aud['lin_mudholkar_p_value']:.3e}`){lm_flag}")
+                            if stab_aud.get("hoaglin_welsch_max_leverage_ratio") is not None:
+                                hw_flag = f" ⚠️ Excessive Hat-Matrix Leverage ({stab_aud.get('hoaglin_welsch_outlier_count', 0)} points > 2*p/n)" if stab_aud.get("is_hoaglin_welsch_influential") else " (Bounded Hat-Matrix Leverage)"
+                                st.markdown(f"**Hoaglin-Welsch Leverage Ratio:** Max HR = `{stab_aud.get('hoaglin_welsch_max_leverage_ratio', 0.0):.2f}x`{hw_flag}")
+                            if stab_aud.get("bontemps_meddahi_p_value") is not None:
+                                bm_flag = f" ⚠️ Significant Non-Gaussian Hermite Distortion (p = {stab_aud['bontemps_meddahi_p_value']:.3e})" if stab_aud.get("is_bontemps_meddahi_non_normal") else " (Gaussian Hermite Moments Confirmed)"
+                                st.markdown(f"**Bontemps-Meddahi Normality:** M_BM = `{stab_aud.get('bontemps_meddahi_stat_m', 0.0):.2f}` (p = `{stab_aud['bontemps_meddahi_p_value']:.3e}`){bm_flag}")
+                            if stab_aud.get("yohai_mm_discrepancy") is not None:
+                                mm_flag = f" ⚠️ High-Breakdown Outlier Distortion ({stab_aud.get('yohai_mm_outlier_count', 0)} Tukey biweight outliers < 0.50)" if stab_aud.get("is_yohai_mm_distorted") else " (Robust MM-OLS Agreement)"
+                                st.markdown(f"**Yohai MM-Estimator Discrepancy:** Δ_MM = `{stab_aud.get('yohai_mm_discrepancy', 0.0):.1%}`{mm_flag}")
+                            if stab_aud.get("spiegelhalter_p_value") is not None:
+                                sp_flag = f" ⚠️ Significant Non-Gaussian Order Departure (p = {stab_aud['spiegelhalter_p_value']:.3e})" if stab_aud.get("is_spiegelhalter_non_normal") else " (Gaussian Order-Statistic Concordance)"
+                                st.markdown(f"**Spiegelhalter Omnibus Normality:** N_SP = `{stab_aud.get('spiegelhalter_stat_n', 0.0):.3f}` (p = `{stab_aud['spiegelhalter_p_value']:.3e}`){sp_flag}")
+                            if stab_aud.get("hampel_slope_discrepancy") is not None:
+                                ham_flag = f" ⚠️ Redescending Outlier Distortion ({stab_aud.get('hampel_outlier_count', 0)} gross outliers)" if stab_aud.get("is_hampel_distorted") else " (Robust B-Estimator Concordance)"
+                                st.markdown(f"**Hampel Redescending M-Estimator:** Δ_HAM = `{stab_aud.get('hampel_slope_discrepancy', 0.0):.1%}`{ham_flag}")
+                            if stab_aud.get("mudholkar_lin_p_value") is not None:
+                                msl_flag = f" ⚠️ Significant Cube-Root Non-Gaussian Departure (p = {stab_aud['mudholkar_lin_p_value']:.3e})" if stab_aud.get("is_mudholkar_lin_non_normal") else " (Gaussian Cube-Root Residual Concordance)"
+                                st.markdown(f"**Mudholkar-Lin MSL Normality:** Z_MSL = `{stab_aud.get('mudholkar_lin_stat_z', 0.0):.3f}` (p = `{stab_aud['mudholkar_lin_p_value']:.3e}`){msl_flag}")
+                            if stab_aud.get("andrews_sine_discrepancy") is not None:
+                                and_flag = f" ⚠️ Wave Redescending Outlier Distortion ({stab_aud.get('andrews_sine_outlier_count', 0)} gross outliers)" if stab_aud.get("is_andrews_sine_distorted") else " (Robust Sine Wave Concordance)"
+                                st.markdown(f"**Andrews Sine Wave Estimator:** Δ_AND = `{stab_aud.get('andrews_sine_discrepancy', 0.0):.1%}`{and_flag}")
+                            if stab_aud.get("martinez_iglewicz_p_value") is not None:
+                                mi_flag = f" ⚠️ Heavy-Tailed Scale Ratio Departure (p = {stab_aud['martinez_iglewicz_p_value']:.3e})" if stab_aud.get("is_martinez_iglewicz_non_normal") else " (Gaussian Jackknife Scale Concordance)"
+                                st.markdown(f"**Martinez-Iglewicz Jackknife Normality:** I_MI = `{stab_aud.get('martinez_iglewicz_stat_i', 0.0):.3f}` (p = `{stab_aud['martinez_iglewicz_p_value']:.3e}`){mi_flag}")
+                            if stab_aud.get("beaton_tukey_discrepancy") is not None:
+                                bis_flag = f" ⚠️ Bisquare Outlier Distortion ({stab_aud.get('beaton_tukey_outlier_count', 0)} gross outliers)" if stab_aud.get("is_beaton_tukey_distorted") else " (Robust Bisquare Concordance)"
+                                st.markdown(f"**Beaton-Tukey Bisquare Estimator:** Δ_BIS = `{stab_aud.get('beaton_tukey_discrepancy', 0.0):.1%}`{bis_flag}")
+                            if stab_aud.get("bowman_shenton_p_value") is not None:
+                                bs_flag = f" ⚠️ Joint Skew/Kurtosis Departure (p = {stab_aud['bowman_shenton_p_value']:.3e})" if stab_aud.get("is_bowman_shenton_non_normal") else " (Gaussian Skew/Kurtosis Validated)"
+                                st.markdown(f"**Bowman-Shenton Omnibus Normality:** K²_BS = `{stab_aud.get('bowman_shenton_stat_k2', 0.0):.3f}` (p = `{stab_aud['bowman_shenton_p_value']:.3e}`){bs_flag}")
+                            if stab_aud.get("koenker_bassett_lad_discrepancy") is not None:
+                                lad_flag = f" ⚠️ L1 Median Slope Distortion ({stab_aud.get('koenker_bassett_lad_outlier_count', 0)} L1 outliers)" if stab_aud.get("is_koenker_bassett_lad_distorted") else " (Robust L1 Median Concordance)"
+                                st.markdown(f"**Koenker-Bassett LAD Estimator:** Δ_LAD = `{stab_aud.get('koenker_bassett_lad_discrepancy', 0.0):.1%}` (β_LAD = `{stab_aud.get('koenker_bassett_lad_slope', 0.0):.4f}`){lad_flag}")
+                            if stab_aud.get("stephenson_p_value") is not None:
+                                step_flag = f" ⚠️ Rank-Order Non-Gaussian Departure (p = {stab_aud['stephenson_p_value']:.3e})" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
+                                st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud['stephenson_p_value']:.3e}`){step_flag}")
+                            if stab_aud.get("rousseeuw_s_discrepancy") is not None:
+                                s_flag = f" ⚠️ S-Estimator Outlier Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
+                                st.markdown(f"**Rousseeuw S-Estimator Robust Regression:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
+                            if stab_aud.get("stephenson_p_value") is not None:
+                                step_flag = " ⚠️ Rank-Order Non-Gaussianity (p < 0.05)" if stab_aud.get("is_stephenson_non_normal") else " (Gaussian Rank Score Concordance)"
+                                st.markdown(f"**Stephenson Polynomial-Rank Normality:** S_Step = `{stab_aud.get('stephenson_stat_s', 0.0):.3f}` (p = `{stab_aud.get('stephenson_p_value', 0.0):.3e}`){step_flag}")
+                            if stab_aud.get("rousseeuw_s_discrepancy") is not None:
+                                s_flag = f" ⚠️ S-Estimator Leverage Distortion ({stab_aud.get('rousseeuw_s_outlier_count', 0)} S-outliers)" if stab_aud.get("is_rousseeuw_s_distorted") else " (Robust S-Estimator Concordance)"
+                                st.markdown(f"**Rousseeuw S-Estimator:** Δ_S = `{stab_aud.get('rousseeuw_s_discrepancy', 0.0):.1%}` (β_S = `{stab_aud.get('rousseeuw_s_slope', 0.0):.4f}`){s_flag}")
+                            if stab_aud.get("filliben_ppcc_p_value") is not None:
+                                ppcc_flag = f" ⚠️ Probability Plot Non-Gaussianity (r_PPCC = {stab_aud['filliben_ppcc_stat_r']:.4f}, p = {stab_aud['filliben_ppcc_p_value']:.3e})" if stab_aud.get("is_filliben_ppcc_non_normal") else " (Gaussian Probability Plot Validated)"
+                                st.markdown(f"**Filliben PPCC Normality:** r_PPCC = `{stab_aud.get('filliben_ppcc_stat_r', 0.0):.4f}` (p = `{stab_aud['filliben_ppcc_p_value']:.3e}`){ppcc_flag}")
+                            if stab_aud.get("rousseeuw_lms_discrepancy") is not None:
+                                lms_flag = f" ⚠️ 50% Breakdown Leverage Distortion ({stab_aud.get('rousseeuw_lms_outlier_count', 0)} LMS outliers)" if stab_aud.get("is_rousseeuw_lms_distorted") else " (Robust 50% Breakdown Concordance)"
+                                st.markdown(f"**Rousseeuw LMS 50% Breakdown Estimator:** Δ_LMS = `{stab_aud.get('rousseeuw_lms_discrepancy', 0.0):.1%}` (β_LMS = `{stab_aud.get('rousseeuw_lms_slope', 0.0):.4f}`){lms_flag}")
 
                         if simpsons.get("confounder_column") and simpsons.get("breakdowns"):
                             st.markdown(f"**Subgroup Conditioning on `{simpsons['confounder_column']}`:**")
@@ -1027,16 +1133,75 @@ with col_right:
                 match_f = next(f for f in paradoxical_findings if f["claim"]["source_variable"] == selected_var)
                 simps = match_f["audit"]["simpsons_audit"]
                 
-                chart_data = []
-                chart_data.append({"Category": "Aggregate Global Effect", "Effect Size": simps["global_statistic"]})
+                chart_data = [{"Category": "Aggregate Global Effect", "Effect Size": float(simps["global_statistic"]), "Direction": "Global Aggregate"}]
                 for b in simps["breakdowns"]:
-                    chart_data.append({"Category": f"Stratum: {b['group_name']}", "Effect Size": b["subgroup_statistic"]})
+                    chart_data.append({
+                        "Category": f"Stratum: {b['group_name']} (N={b['sample_size']})",
+                        "Effect Size": float(b["subgroup_statistic"]),
+                        "Direction": "Reversed" if b["reverses_sign"] else "Consistent",
+                    })
                 
                 df_chart = pd.DataFrame(chart_data)
-                st.bar_chart(df_chart.set_index("Category"))
-                st.info(f"**Conditioning Variable:** `{simps['confounder_column']}`. Notice the inversion between aggregate and stratified bars!")
+                bars = (
+                    alt.Chart(df_chart)
+                    .mark_bar(size=22)
+                    .encode(
+                        x=alt.X("Effect Size:Q", axis=alt.Axis(labelColor="#d6d6d5", titleColor="#d6d6d5", gridColor="#222325")),
+                        y=alt.Y("Category:N", sort=None, title=None, axis=alt.Axis(labelColor="#faf8f9", labelLimit=240)),
+                        color=alt.Color(
+                            "Direction:N",
+                            scale=alt.Scale(
+                                domain=["Global Aggregate", "Consistent", "Reversed"],
+                                range=["#94a3b8", "#22c55e", "#c8303a"],
+                            ),
+                            legend=alt.Legend(orient="bottom", title=None, labelColor="#e5e5e4"),
+                        ),
+                        tooltip=["Category", "Effect Size", "Direction"],
+                    )
+                )
+                zero_rule = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color="#faf8f9", strokeDash=[4, 4]).encode(x="x:Q")
+                st.altair_chart(
+                    (bars + zero_rule)
+                    .properties(height=max(220, 34 * len(df_chart)), title=alt.TitleParams(f"Subgroup Inversion Across '{simps['confounder_column']}'", color="#faf8f9", fontSize=14))
+                    .configure_view(strokeWidth=0)
+                    .configure(background="#121315"),
+                    use_container_width=True,
+                )
+                st.info(f"**Conditioning Variable:** `{simps['confounder_column']}`. Red bars mark subgroups that flip direction relative to the aggregate effect.")
             else:
                 st.info("No subgroup reversals were detected in this audit.")
+
+            # Confounder Attenuation Visual (Raw vs Partial Correlation)
+            conf_rows = []
+            for f in findings:
+                ca = f["audit"].get("confounder_audit", {})
+                if ca.get("top_confounder"):
+                    pair_lbl = f"{f['claim']['source_variable']} (ctrl: {ca['top_confounder']})"
+                    conf_rows.append({"Pair": pair_lbl, "Stage": "Raw |r|", "Magnitude": abs(float(ca.get("raw_correlation", 0.0)))})
+                    conf_rows.append({"Pair": pair_lbl, "Stage": "Partial |r|", "Magnitude": abs(float(ca.get("partial_correlation", 0.0)))})
+            if conf_rows:
+                st.write("---")
+                st.markdown("#### 📉 Confounder Attenuation (Raw vs. Partial Correlation)")
+                df_conf = pd.DataFrame(conf_rows)
+                conf_chart = (
+                    alt.Chart(df_conf)
+                    .mark_bar(size=16)
+                    .encode(
+                        x=alt.X("Magnitude:Q", title="Absolute Correlation |r|", axis=alt.Axis(labelColor="#d6d6d5", titleColor="#d6d6d5", gridColor="#222325")),
+                        y=alt.Y("Pair:N", title=None, axis=alt.Axis(labelColor="#faf8f9", labelLimit=260)),
+                        yOffset="Stage:N",
+                        color=alt.Color(
+                            "Stage:N",
+                            scale=alt.Scale(domain=["Raw |r|", "Partial |r|"], range=["#64748b", "#c8303a"]),
+                            legend=alt.Legend(orient="bottom", title=None, labelColor="#e5e5e4"),
+                        ),
+                        tooltip=["Pair", "Stage", "Magnitude"],
+                    )
+                    .properties(height=max(180, 48 * (len(conf_rows) // 2)), title=alt.TitleParams("Effect Collapse Under Covariate Control", color="#faf8f9", fontSize=14))
+                    .configure_view(strokeWidth=0)
+                    .configure(background="#121315")
+                )
+                st.altair_chart(conf_chart, use_container_width=True)
 
             st.write("---")
             st.markdown("#### 🕸️ Causal Directed Acyclic Graph (DAG) & Backdoor Path Inspector")
@@ -1050,17 +1215,45 @@ with col_right:
             
             if "SIMPSON" in v_badge:
                 conf = f_dag["audit"]["simpsons_audit"].get("confounder_column", "Confounder")
+                dot = f'''
+                digraph {{
+                    bgcolor="#121315";
+                    rankdir=LR;
+                    node [shape=box, style="filled", fillcolor="#16161a", color="#323337", fontcolor="#faf8f9", fontname="Helvetica"];
+                    "{conf}" [fillcolor="#3b1d22", color="#c8303a"];
+                    "{conf}" -> "{src}" [color="#c8303a", penwidth=2, label="skews"];
+                    "{conf}" -> "{tgt}" [color="#c8303a", penwidth=2, label="drives"];
+                    "{src}" -> "{tgt}" [color="#f59e0b", style=dashed, penwidth=2, label="reverses"];
+                }}
+                '''
+                st.graphviz_chart(dot)
                 st.info(f"**Structural Causal Model:** Backdoor Path Open via `{conf}`. Conditioning $P(Y \\mid do(X)) \\ne P(Y \\mid X)$.")
-                st.markdown(
-                    f"**Causal Diagram (Pearl's Backdoor Criterion):**\n"
-                    f"* Confounder `{conf}` simultaneously influences `{src}` and `{tgt}`.\n"
-                    f"* Naive association is an artifact of composition; adjusting for `{conf}` closes the backdoor path."
-                )
             elif "CONFOUNDED" in v_badge:
                 conf = f_dag["audit"]["confounder_audit"].get("top_confounder", "Covariate")
                 att = f_dag["audit"]["confounder_audit"].get("attenuation_percentage", 0.0)
+                dot = f'''
+                digraph {{
+                    bgcolor="#121315";
+                    rankdir=LR;
+                    node [shape=box, style="filled", fillcolor="#16161a", color="#323337", fontcolor="#faf8f9", fontname="Helvetica"];
+                    "{conf}" [fillcolor="#3b1d22", color="#c8303a"];
+                    "{conf}" -> "{src}" [color="#c8303a", penwidth=2];
+                    "{conf}" -> "{tgt}" [color="#c8303a", penwidth=2];
+                    "{src}" -> "{tgt}" [color="#64748b", style=dotted, label="-{att:.1f}% collapse"];
+                }}
+                '''
+                st.graphviz_chart(dot)
                 st.warning(f"**Structural Causal Model:** Association between `{src}` and `{tgt}` attenuates by {att:.1f}% when conditioning on `{conf}`.")
             else:
+                dot = f'''
+                digraph {{
+                    bgcolor="#121315";
+                    rankdir=LR;
+                    node [shape=box, style="filled", fillcolor="#16161a", color="#22c55e", fontcolor="#faf8f9", fontname="Helvetica"];
+                    "{src}" -> "{tgt}" [color="#22c55e", penwidth=2.5, label="verified"];
+                }}
+                '''
+                st.graphviz_chart(dot)
                 st.success(f"**Structural Causal Model:** Verified invariant direct path `{src} \u2192 {tgt}` across tested covariates.")
 
         with tab_briefing:
