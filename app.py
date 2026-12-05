@@ -230,7 +230,12 @@ with col_left:
         elif "income_above_50k" in df_preview.columns:
             default_target_idx = target_candidates.index("income_above_50k")
             
-        selected_target = st.selectbox("Optional Outcome / Target Variable:", target_candidates, index=default_target_idx)
+        selected_target = st.selectbox(
+            "Optional Outcome / Target Variable:",
+            target_candidates,
+            index=default_target_idx,
+            key=f"target_var_{selected_path.name}",
+        )
         target_val = None if selected_target == "None" else selected_target
         
         enable_llm = st.checkbox("🧠 Enable Neuro-Symbolic Executive Briefing", value=True)
@@ -238,12 +243,26 @@ with col_left:
 
         run_btn = st.button("🚀 Run Adversarial Multi-Agent Audit", type="primary")
     else:
+        target_val = None
+        llm_provider = "offline"
         run_btn = False
 
 with col_right:
     st.subheader("2. Multi-Agent Debate Arena")
     
-    if run_btn and selected_path:
+    current_audit_key = (
+        str(selected_path) if selected_path else None,
+        target_val,
+        n_bootstrap,
+        min_subgroup_size,
+        float(confounder_att_threshold),
+    )
+    should_auto_rerun = (
+        "audit_results" in st.session_state
+        and st.session_state.get("audit_key") != current_audit_key
+    )
+
+    if (run_btn or should_auto_rerun) and selected_path:
         with st.spinner("Agents are debating and executing falsification batteries..."):
             results = run_adversarial_pipeline(
                 input_path=selected_path,
@@ -255,14 +274,20 @@ with col_right:
             )
             st.session_state["audit_results"] = results
             st.session_state["dataset_name"] = selected_path.name
+            st.session_state["audit_target"] = target_val
+            st.session_state["audit_key"] = current_audit_key
+            st.session_state.pop("last_copilot_q", None)
+            st.session_state.pop("last_copilot_a", None)
 
     if "audit_results" in st.session_state:
         results = st.session_state["audit_results"]
         dataset_name = st.session_state.get("dataset_name", "Dataset")
+        active_target = st.session_state.get("audit_target")
         findings = results["adversarial_findings"]
 
         risk = calculate_risk_score(findings)
-        st.success(f"Audit Complete! Evaluated {len(findings)} candidate empirical hypotheses.")
+        tgt_label = f"target `{active_target}`" if active_target else "all variable pairs"
+        st.success(f"Audit Complete on `{dataset_name}` ({tgt_label})! Evaluated {len(findings)} candidate empirical hypotheses.")
         
         # Summary Metric Cards
         m1, m2, m3, m4, m5 = st.columns(5)
