@@ -121,32 +121,99 @@ class LLMNarrator:
         else:
             return self._offline_briefing(findings, dataset_name)
 
+    def _plain_english_topic_intro(self, q_lower: str) -> str:
+        """Return a plain-English 1-sentence explanation for technical test queries."""
+        if any(w in q_lower for w in ["e-value", "e value", "e_value", "robustness value", "itcv", "frank", "oster", "altonji", "rosenbaum", "manski", "imbens", "sensitivity", "unmeasured", "rir"]):
+            return "This check asks: *could a hidden factor we didn't measure explain away this result?*"
+        if any(w in q_lower for w in ["tarone", "breslow", "woolf", "galbraith", "higgins", "i-squared", "i2", "tau", "heterogeneity", "homogeneity", "peto", "freeman", "kruskal", "welch", "anderson-darling", "scholz", "bartlett", "fligner", "levene", "brown-forsythe", "obrien", "o'brien", "bohn", "bohning", "hirotsu", "lim-loh", "conover"]):
+            return "This check tests whether the pattern stays the same across different subgroups, or changes from group to group."
+        if any(w in q_lower for w in ["cook", "dffits", "dfbetas", "outlier", "leverage", "theil-sen", "huber", "bisquare", "hampel", "andrews", "lms", "lts", "s-estimator", "lad", "koenker", "peña", "pena", "hadi", "atkinson", "hoaglin", "welsch", "quantile"]):
+            return "This check tests whether a few extreme or unusual data points are skewing the whole result."
+        if any(w in q_lower for w in ["vif", "collinear", "bkw", "condition index", "crump", "overlap", "propensity", "balance", "imai", "hajek", "hirano", "abadie", "hernan", "msm", "matching"]):
+            return "This check tests whether variables overlap too much or whether groups are fairly comparable."
+        if any(w in q_lower for w in ["egger", "begg", "funnel", "trim and fill", "duval", "harbord", "peters", "pet-peese", "tang", "pustejovsky", "schwarzer", "copas", "ioannidis", "excess significance"]):
+            return "This check looks for bias or missing data that could make results look stronger than they really are."
+        if any(w in q_lower for w in ["normality", "jarque", "shapiro", "cramér", "cramer", "kuiper", "hosking", "doornik", "spiegelhalter", "filliben", "ppcc", "bowman", "stephenson", "martinez", "mudholkar"]):
+            return "This check tests whether the leftover errors follow a normal bell-curve pattern (a standard assumption for many formulas)."
+        if any(w in q_lower for w in ["chow", "break", "cusum", "andrews", "reset", "hausman", "durbin", "white", "breusch", "mallows", "akaike", "bic", "vuong", "davidson", "mackinnon", "hansen", "stock-yogo", "gelman"]):
+            return "This check tests whether the model's assumptions hold steady or if a better, simpler explanation exists."
+        return "This is a reliability check to make sure the pattern in your data is real and not a statistical illusion."
+
     def answer_query(self, query: str, findings: List[Dict[str, Any]], dataset_name: str = "Dataset") -> str:
         """Answers an interactive user question regarding the findings dossier."""
         risk = calculate_risk_score(findings)
         q_lower = query.lower()
 
-        # Offline intelligence for common executive queries
+        # Simple, everyday-language answers for core user questions
         if (any(w in q_lower for w in ["risk", "health", "safe"]) or ("overall" in q_lower and not any(w in q_lower for w in ["hadi", "potential influence", "influence", "woodward"])) or ("score" in q_lower and not any(w in q_lower for w in ["crump", "propensity", "harbord", "score test", "score asymmetry", "normal scores", "scores", "klotz", "capon", "prognostic", "rubin", "atkinson score", "hadi score"]))):
             return (
-                f"**Executive Decision Risk Score: {risk['score']}/100 ({risk['badge']})**.\n"
-                f"{risk['summary']} Across {risk['counts']['total']} claims evaluated: "
-                f"{risk['counts']['robust']} are robust, {risk['counts']['simpson']} exhibited Simpson's Paradox, "
-                f"and {risk['counts']['confounded']} were confounded."
+                f"**Overall Risk Score: {risk['score']}/100 ({risk['badge']})**\n\n"
+                f"Out of **{risk['counts']['total']}** patterns checked in this dataset:\n"
+                f"- ✅ **{risk['counts']['robust']}** are solid and trustworthy.\n"
+                f"- 🟡 **{risk['counts']['simpson']}** flip direction when you split by subgroup (Simpson's Paradox).\n"
+                f"- 🔴 **{risk['counts']['confounded']}** are misleading because another factor is behind them."
             )
 
         if any(w in q_lower for w in ["recommend", "guidance", "next step", "leadership"]) or ("action" in q_lower and "interaction" not in q_lower):
             paradoxes = [f for f in findings if "SIMPSON" in f.get("verdict", "")]
+            confounded = [f for f in findings if f.get("verdict") == "SPURIOUS_OR_CONFOUNDED"]
+            robust = [f for f in findings if f.get("verdict") == "ROBUST_VERIFIED"]
+            lines = ["**What you should do next:**"]
             if paradoxes:
                 top_p = paradoxes[0]
                 var = top_p.get("claim", {}).get("source_variable")
                 conf = top_p.get("audit", {}).get("simpsons_audit", {}).get("confounder_column", "subgroups")
-                return (
-                    f"**Immediate Action Directive:** Do not deploy uniform policies targeting '{var}'. "
-                    f"Our audit proved that '{var}' inverts direction when conditioned on '{conf}'. "
-                    f"Interventions must be segmented at the sub-population level. For robust variables, refer to the verified claims."
+                lines.append(
+                    f"- ⚠️ **Don't make one-size-fits-all decisions on '{var}'** — its trend flips across '{conf}' groups. "
+                    f"Look at each '{conf}' group separately."
                 )
-            return "All verified findings are invariant across tested covariates. Proceed with controlled rollouts while monitoring stability metrics."
+            if confounded:
+                top_c = confounded[0]
+                var = top_c.get("claim", {}).get("source_variable")
+                driver = top_c.get("audit", {}).get("confounder_audit", {}).get("top_confounder")
+                if driver:
+                    lines.append(f"- 🔴 **Look past '{var}'** — '{driver}' is the real driver behind that pattern.")
+            if robust:
+                vars_list = ", ".join(f"'{r.get('claim', {}).get('source_variable')}'" for r in robust[:3])
+                lines.append(f"- ✅ **Focus on {vars_list}** — these held up under every check.")
+            if len(lines) == 1:
+                lines.append("- ✅ All checked patterns look consistent across groups, so you can move forward safely.")
+            return "\n".join(lines)
+
+        if re.search(r"\b(misleading|fake|false|wrong|problem|issue|avoid)\b", q_lower):
+            flagged = [f for f in findings if f.get("verdict") != "ROBUST_VERIFIED"]
+            if not flagged:
+                return "✅ **Good news:** None of the checked patterns were flagged as misleading or unreliable."
+            lines = [f"**{len(flagged)} pattern(s) look misleading or unreliable:**"]
+            for f in flagged:
+                src = f.get("claim", {}).get("source_variable", "Variable")
+                tgt = f.get("claim", {}).get("target_variable", "Target")
+                takeaway = f.get("actionable_takeaway", "")
+                lines.append(f"- **{src} → {tgt}:** {takeaway}")
+            return "\n".join(lines)
+
+        if re.search(r"\b(trust|reliable|verified|solid)\b", q_lower):
+            robust = [f for f in findings if f.get("verdict") == "ROBUST_VERIFIED"]
+            if not robust:
+                return "⚠️ **Heads up:** None of the checked patterns passed all reliability checks — treat these results with caution."
+            lines = [f"**{len(robust)} pattern(s) you can trust:**"]
+            for f in robust:
+                src = f.get("claim", {}).get("source_variable", "Variable")
+                tgt = f.get("claim", {}).get("target_variable", "Target")
+                takeaway = f.get("actionable_takeaway", "")
+                lines.append(f"- ✅ **{src} → {tgt}:** {takeaway}")
+            return "\n".join(lines)
+
+        detailed = self._answer_query_detailed(query, findings, dataset_name=dataset_name)
+        if detailed is not None:
+            intro = self._plain_english_topic_intro(q_lower)
+            return f"**In simple terms:** {intro}\n\n{detailed}"
+        return self._answer_query_fallback(query, q_lower, findings, risk, dataset_name)
+
+    def _answer_query_detailed(self, query: str, findings: List[Dict[str, Any]], dataset_name: str = "Dataset") -> Optional[str]:
+        """Handles specialized statistical test queries."""
+        risk = calculate_risk_score(findings)
+        q_lower = query.lower()
 
         if any(w in q_lower for w in ["e-value", "e value", "e_value", "vanderweele", "unmeasured"]) or ("sensitivity" in q_lower and "rosenbaum" not in q_lower and "gamma" not in q_lower):
             e_vals = []
@@ -4336,20 +4403,23 @@ class LLMNarrator:
                 )
             return "Rousseeuw's Least Median of Squares (LMS) robust regression evaluates slope vulnerability against extreme 50% breakdown outlier contamination."
 
+        return None
 
+    def _answer_query_fallback(self, query: str, q_lower: str, findings: List[Dict[str, Any]], risk: Dict[str, Any], dataset_name: str) -> str:
+        """Answers general, variable-specific, or LLM-backed queries in plain, easy-to-understand English."""
         context_str = json.dumps([{
             "pair": f"{f.get('claim', {}).get('source_variable')} -> {f.get('claim', {}).get('target_variable')}",
             "verdict": f.get("verdict"),
-            "referee_summary": f.get("synthesis_summary") or f.get("referee_explanation"),
             "takeaway": f.get("actionable_takeaway"),
-            "cmh_odds_ratio": f.get("audit", {}).get("simpsons_audit", {}).get("cmh_odds_ratio"),
+            "referee_summary": f.get("synthesis_summary") or f.get("referee_explanation"),
         } for f in findings], indent=2)
 
         prompt = (
-            f"You are the Adversarial Data Analysis AI Copilot. The user is asking about an empirical audit of '{dataset_name}'.\n"
-            f"Here is the adjudicated findings dossier:\n{context_str}\n\n"
+            f"You are a helpful Data Analysis Copilot explaining results from '{dataset_name}' to a general audience.\n"
+            f"Here are the findings:\n{context_str}\n\n"
             f"User Question: {query}\n\n"
-            "Answer directly, citing exact subgroup reversals, confounders, or CMH odds ratios when relevant. Keep your answer concise (2-4 sentences)."
+            "Answer in simple, everyday English that anyone can understand. Avoid heavy statistical jargon. "
+            "Explain clearly what the data shows and what to do next in 2-3 short sentences."
         )
 
         if self.active_provider == "gemini":
@@ -4372,7 +4442,7 @@ class LLMNarrator:
             except Exception:
                 pass
 
-        # Offline targeted search matching
+        # Offline targeted search matching with plain-English explanation
         matched = []
         for f in findings:
             src = f.get('claim', {}).get('source_variable', '').lower()
@@ -4383,14 +4453,33 @@ class LLMNarrator:
 
         if matched:
             top = matched[0]
-            summary = top.get('synthesis_summary') or top.get('referee_explanation') or ''
+            src = top.get('claim', {}).get('source_variable', 'this variable')
+            tgt = top.get('claim', {}).get('target_variable', 'the target')
+            verdict = top.get('verdict', '')
             takeaway = top.get('actionable_takeaway') or ''
-            return f"Regarding '{top.get('claim', {}).get('source_variable')}': {summary} {takeaway}"
+            if "SIMPSON" in verdict:
+                conf = top.get("audit", {}).get("simpsons_audit", {}).get("confounder_column", "subgroups")
+                plain = (
+                    f"**'{src}' → '{tgt}' is misleading overall (Simpson's Paradox).** "
+                    f"When you split the data by '{conf}', the trend actually goes in the opposite direction."
+                )
+            elif verdict == "ROBUST_VERIFIED":
+                plain = (
+                    f"**'{src}' → '{tgt}' is a trustworthy finding.** "
+                    f"It stayed consistent even after checking subgroups and other variables."
+                )
+            else:
+                plain = (
+                    f"**'{src}' → '{tgt}' did not hold up under testing.** "
+                    f"The apparent link is likely caused by another factor or random noise."
+                )
+            return f"{plain}\n\n**💡 Takeaway:** {takeaway}"
 
         return (
-            f"Across {len(findings)} evaluated variables in '{dataset_name}', the Referee adjudicated "
-            f"{risk['counts']['robust']} robust, {risk['counts']['simpson']} paradoxical, and {risk['counts']['confounded']} confounded relationships. "
-            "You can ask about any specific variable name to see its stratified breakdown."
+            f"We checked **{len(findings)}** patterns in '{dataset_name}': "
+            f"**{risk['counts']['robust']}** look solid, **{risk['counts']['simpson']}** flip by subgroup (Simpson's Paradox), "
+            f"and **{risk['counts']['confounded']}** are driven by another factor.\n\n"
+            "Try asking about a specific column name (for example, *'What about gender?'* or *'Which results can we trust?'*)."
         )
 
     def _call_gemini(self, findings: List[Dict[str, Any]], dataset_name: str) -> str:

@@ -1330,552 +1330,30 @@ with col_right:
 
         with tab_copilot:
             st.markdown("#### 💬 Ask ADAA AI Copilot")
-            st.caption("Ask questions about risk scores, specific variables, confounders, or leadership actions.")
+            st.caption("Ask anything in plain English about your data, risk score, or what to do next.")
 
-            st.markdown("**Suggested Quick Inquiries:**")
-            sug_col1, sug_col2, sug_col3 = st.columns(3)
-            with sug_col1:
-                if st.button("📊 Altonji-Elder-Taber Ratio", key="sug_aet"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Altonji-Elder-Taber Ratio"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Altonji-Elder-Taber Ratio", findings, dataset_name=dataset_name)
-            with sug_col2:
-                if st.button("⚡ Chow Structural Break", key="sug_chow"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Check Chow Structural Break"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Check Chow Structural Break", findings, dataset_name=dataset_name)
-            with sug_col3:
-                if st.button("🎯 Galbraith Outlier Strata", key="sug_galb"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Detect Galbraith Outlier Strata"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Detect Galbraith Outlier Strata", findings, dataset_name=dataset_name)
-
-            sug_col4, sug_col5, sug_col6 = st.columns(3)
-            with sug_col4:
-                if st.button("🔬 Gelman-Carlin Type S/M", key="sug_gelman"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Gelman-Carlin Type S and Type M design analysis"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Gelman-Carlin Type S and Type M design analysis", findings, dataset_name=dataset_name)
-            with sug_col5:
-                if st.button("📐 Imbens-Manski Bounds CI", key="sug_im"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Imbens-Manski partial identification confidence intervals"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Imbens-Manski partial identification confidence intervals", findings, dataset_name=dataset_name)
-            with sug_col6:
-                if st.button("📈 Mallows' Cp Criterion", key="sug_cp"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Mallows Cp model misspecification criterion"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Mallows Cp model misspecification criterion", findings, dataset_name=dataset_name)
-
-            sug_col7, sug_col8, sug_col9 = st.columns(3)
-            with sug_col7:
-                if st.button("📐 Freeman-Tukey Arcsine", key="sug_ft"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Freeman-Tukey double-arcsine homogeneity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Freeman-Tukey double-arcsine homogeneity test", findings, dataset_name=dataset_name)
-            with sug_col8:
-                if st.button("🔍 Davidson-MacKinnon J-Test", key="sug_jtest"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Davidson-MacKinnon J-test for non-nested models"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Davidson-MacKinnon J-test for non-nested models", findings, dataset_name=dataset_name)
-            with sug_col9:
-                if st.button("📈 Andrews Sup-Wald Break", key="sug_andrews"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Donald Andrews Supremum Wald test for unknown structural breaks"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Donald Andrews Supremum Wald test for unknown structural breaks", findings, dataset_name=dataset_name)
-
-            sug_col10, sug_col11, sug_col12 = st.columns(3)
-            with sug_col10:
-                if st.button("🧮 Peto Odds & Heterogeneity", key="sug_peto"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peto odds ratio and heterogeneity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peto odds ratio and heterogeneity test", findings, dataset_name=dataset_name)
-            with sug_col11:
-                if st.button("⚖️ Durbin-Wu-Hausman Test", key="sug_dwh"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Durbin-Wu-Hausman specification test for endogeneity"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Durbin-Wu-Hausman specification test for endogeneity", findings, dataset_name=dataset_name)
-            with sug_col12:
-                if st.button("🌊 Brown-Durbin-Evans CUSUM", key="sug_cusum"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Brown-Durbin-Evans CUSUM test for recursive parameter stability"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Brown-Durbin-Evans CUSUM test for recursive parameter stability", findings, dataset_name=dataset_name)
-
-            sug_col13, sug_col14, sug_col15 = st.columns(3)
-            with sug_col13:
-                if st.button("📐 Harbord Score Asymmetry", key="sug_harbord"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Harbord modified score test for funnel plot asymmetry"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Harbord modified score test for funnel plot asymmetry", findings, dataset_name=dataset_name)
-            with sug_col14:
-                if st.button("🔍 BKW Condition Index", key="sug_bkw"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Belsley-Kuh-Welsch (BKW) collinearity condition index"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Belsley-Kuh-Welsch (BKW) collinearity condition index", findings, dataset_name=dataset_name)
-            with sug_col15:
-                if st.button("📈 Huber Robust M-Slope", key="sug_huber"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Huber M-estimator robust regression discrepancy"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Huber M-estimator robust regression discrepancy", findings, dataset_name=dataset_name)
-
-            sug_col16, sug_col17, sug_col18 = st.columns(3)
-            with sug_col16:
-                if st.button("📊 Peters Asymmetry Test", key="sug_peters"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peters regression test for funnel plot asymmetry in binary data"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peters regression test for funnel plot asymmetry in binary data", findings, dataset_name=dataset_name)
-            with sug_col17:
-                if st.button("📈 Hansen Threshold Regime", key="sug_hansen"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Bruce Hansen structural threshold non-linearity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bruce Hansen structural threshold non-linearity test", findings, dataset_name=dataset_name)
-            with sug_col18:
-                if st.button("🛡️ Least Trimmed Squares (LTS)", key="sug_lts"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Least Trimmed Squares (LTS) high-breakdown robust slope"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Least Trimmed Squares (LTS) high-breakdown robust slope", findings, dataset_name=dataset_name)
-
-            sug_col19, sug_col20, sug_col21 = st.columns(3)
-            with sug_col19:
-                if st.button("📐 Rücker Arcsine Asymmetry", key="sug_rucker"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Rücker arcsine test for funnel plot asymmetry in binary data"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Rücker arcsine test for funnel plot asymmetry in binary data", findings, dataset_name=dataset_name)
-            with sug_col20:
-                if st.button("🔍 Hosmer-Lemeshow Calibration", key="sug_hosmer"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Hosmer-Lemeshow propensity model calibration test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Hosmer-Lemeshow propensity model calibration test", findings, dataset_name=dataset_name)
-            with sug_col21:
-                if st.button("📈 Siegel Repeated Medians", key="sug_siegel"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Siegel Repeated Medians high-breakdown robust slope"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Siegel Repeated Medians high-breakdown robust slope", findings, dataset_name=dataset_name)
-
-            sug_col22, sug_col23, sug_col24 = st.columns(3)
-            with sug_col22:
-                if st.button("📊 Macaskill Asymmetry Test", key="sug_macaskill"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peter Macaskill sample-size weighted regression funnel test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Macaskill sample-size weighted regression funnel test", findings, dataset_name=dataset_name)
-            with sug_col23:
-                if st.button("🔬 AIPW Doubly Robust Effect", key="sug_aipw"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Robins-Rotnitzky-Zhao and Imbens AIPW doubly robust treatment effect"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Robins-Rotnitzky-Zhao and Imbens AIPW doubly robust treatment effect", findings, dataset_name=dataset_name)
-            with sug_col24:
-                if st.button("📉 Leamer Extreme Bounds", key="sug_leamer"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Edward Leamer Extreme Bounds Analysis (EBA)"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Edward Leamer Extreme Bounds Analysis (EBA)", findings, dataset_name=dataset_name)
-
-            sug_col25, sug_col26, sug_col27 = st.columns(3)
-            with sug_col25:
-                if st.button("📊 Deeks DOR Funnel Test", key="sug_deeks"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Jon Deeks diagnostic odds ratio asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jon Deeks diagnostic odds ratio asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col26:
-                if st.button("🤖 Double Machine Learning (DML)", key="sug_dml"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Chernozhukov Double Machine Learning (DML) causal effect"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Chernozhukov Double Machine Learning (DML) causal effect", findings, dataset_name=dataset_name)
-            with sug_col27:
-                if st.button("📐 Goldfeld-Quandt Heteroskedasticity", key="sug_gq"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Stephen Goldfeld and Richard Quandt split-regime heteroskedasticity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stephen Goldfeld and Richard Quandt split-regime heteroskedasticity test", findings, dataset_name=dataset_name)
-
-            sug_col28, sug_col29, sug_col30 = st.columns(3)
-            with sug_col28:
-                if st.button("📊 Thompson-Sharp Funnel Test", key="sug_ts"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Simon Thompson and Stephen Sharp random-effects funnel asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Simon Thompson and Stephen Sharp random-effects funnel asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col29:
-                if st.button("⚖️ Rubin's Covariate Balance", key="sug_rubin"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Donald Rubin propensity score covariate balance diagnostics"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Donald Rubin propensity score covariate balance diagnostics", findings, dataset_name=dataset_name)
-            with sug_col30:
-                if st.button("📐 D'Agostino-Pearson Normality", key="sug_dp"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Ralph D'Agostino and E. S. Pearson omnibus normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ralph D'Agostino and E. S. Pearson omnibus normality test", findings, dataset_name=dataset_name)
-
-            sug_col31, sug_col32, sug_col33 = st.columns(3)
-            with sug_col31:
-                if st.button("📊 Moreno Funnel Test", key="sug_moreno"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Moreno variance-weighted funnel plot asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Moreno variance-weighted funnel plot asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col32:
-                if st.button("⚖️ Rosenbaum-Rubin SMD Balance", key="sug_smd"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Rosenbaum and Rubin standardized mean difference and Mahalanobis balance"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Rosenbaum and Rubin standardized mean difference and Mahalanobis balance", findings, dataset_name=dataset_name)
-            with sug_col33:
-                if st.button("📐 Anderson-Darling Normality", key="sug_ad"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Anderson-Darling empirical distribution function residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Anderson-Darling empirical distribution function residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col34, sug_col35, sug_col36 = st.columns(3)
-            with sug_col34:
-                if st.button("📊 Sterne-Egger Funnel Test", key="sug_sterne"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Sterne and Egger standard error funnel plot asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Sterne and Egger standard error funnel plot asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col35:
-                if st.button("⚖️ Austin Variance Ratio Balance", key="sug_austin"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peter Austin covariate variance ratio balance metric"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Austin covariate variance ratio balance metric", findings, dataset_name=dataset_name)
-            with sug_col36:
-                if st.button("📐 Lilliefors Composite Normality", key="sug_lill"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Hubert Lilliefors composite normality goodness of fit test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Hubert Lilliefors composite normality goodness of fit test", findings, dataset_name=dataset_name)
-
-            sug_col37, sug_col38, sug_col39 = st.columns(3)
-            with sug_col37:
-                if st.button("📊 LFK Funnel Asymmetry Index", key="sug_lfk"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Luis Furuya-Kanamori and Suhail Doi LFK index of funnel plot asymmetry"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Luis Furuya-Kanamori and Suhail Doi LFK index of funnel plot asymmetry", findings, dataset_name=dataset_name)
-            with sug_col38:
-                if st.button("⚖️ Hansen-Bowers Omnibus Balance", key="sug_hb"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Ben Hansen and Jake Bowers omnibus covariate balance test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ben Hansen and Jake Bowers omnibus covariate balance test", findings, dataset_name=dataset_name)
-            with sug_col39:
-                if st.button("📐 Cramér-von Mises Normality", key="sug_cvm"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Harald Cramér and Richard von Mises empirical distribution function residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Harald Cramér and Richard von Mises empirical distribution function residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col40, sug_col41, sug_col42 = st.columns(3)
-            with sug_col40:
-                if st.button("📊 PET-PEESE Meta-Regression", key="sug_pet_peese"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Stanley and Doucouliagos PET-PEESE meta-regression falsification test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stanley and Doucouliagos PET-PEESE meta-regression falsification test", findings, dataset_name=dataset_name)
-            with sug_col41:
-                if st.button("⚖️ Imai-van Dyk GPS Balance", key="sug_gps"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Kosuke Imai and David van Dyk generalized propensity score balance test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Kosuke Imai and David van Dyk generalized propensity score balance test", findings, dataset_name=dataset_name)
-            with sug_col42:
-                if st.button("📐 Kuiper Invariant Normality", key="sug_kuiper"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Nicolaas Kuiper invariant empirical distribution function residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Nicolaas Kuiper invariant empirical distribution function residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col43, sug_col44, sug_col45 = st.columns(3)
-            with sug_col43:
-                if st.button("📊 Tang-Liu Funnel Test", key="sug_tang"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Tang and Liu linear regression funnel asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Tang and Liu linear regression funnel asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col44:
-                if st.button("⚖️ Iacus-King-Porro L1", key="sug_l1"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Stefano Iacus Gary King and Giuseppe Porro L1 multivariate imbalance metric"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stefano Iacus Gary King and Giuseppe Porro L1 multivariate imbalance metric", findings, dataset_name=dataset_name)
-            with sug_col45:
-                if st.button("📐 Hosking L-Moments", key="sug_hosking"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain J. R. M. Hosking L-moments ratio residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain J. R. M. Hosking L-moments ratio residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col46, sug_col47, sug_col48 = st.columns(3)
-            with sug_col46:
-                if st.button("📉 Pustejovsky-Rodgers Funnel", key="sug_pust"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Pustejovsky and Rodgers variance-stabilized funnel asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Pustejovsky and Rodgers variance-stabilized funnel asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col47:
-                if st.button("⚖️ eQQ Covariate Balance", key="sug_eqq"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Ho Imai King Stuart empirical qq quantile balance metric"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ho Imai King Stuart empirical qq quantile balance metric", findings, dataset_name=dataset_name)
-            with sug_col48:
-                if st.button("📐 Shapiro-Wilk Normality", key="sug_shapiro"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Samuel Shapiro and Martin Wilk omnibus residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Samuel Shapiro and Martin Wilk omnibus residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col49, sug_col50, sug_col51 = st.columns(3)
-            with sug_col49:
-                if st.button("📉 Schwarzer Arcsine Funnel", key="sug_schw"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Guido Schwarzer arcsine transformed funnel asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guido Schwarzer arcsine transformed funnel asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col50:
-                if st.button("⚖️ Rosenbaum-Rubin Variance", key="sug_rr"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum and Donald Rubin residual variance ratio balance test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum and Donald Rubin residual variance ratio balance test", findings, dataset_name=dataset_name)
-            with sug_col51:
-                if st.button("📐 Doornik-Hansen Normality", key="sug_dh"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Doornik and Hansen omnibus residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Doornik and Hansen omnibus residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col52, sug_col53, sug_col54 = st.columns(3)
-            with sug_col52:
-                if st.button("📊 Ioannidis-Trikalinos TES", key="sug_tes"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain John Ioannidis and Thomas Trikalinos test for excess significance"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain John Ioannidis and Thomas Trikalinos test for excess significance", findings, dataset_name=dataset_name)
-            with sug_col53:
-                if st.button("🛡️ Frank Causal RIR", key="sug_rir"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Kenneth Frank robustness of inference to replacement"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Kenneth Frank robustness of inference to replacement", findings, dataset_name=dataset_name)
-            with sug_col54:
-                if st.button("🎯 Daniel Peña Influence", key="sug_pena"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Daniel Peña measure of influence in regression"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Daniel Peña measure of influence in regression", findings, dataset_name=dataset_name)
-
-            sug_col55, sug_col56, sug_col57 = st.columns(3)
-            with sug_col55:
-                if st.button("📉 Copas Selection Funnel", key="sug_copas"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain John Copas and Frank Shi heuristic selection model funnel asymmetry test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain John Copas and Frank Shi heuristic selection model funnel asymmetry test", findings, dataset_name=dataset_name)
-            with sug_col56:
-                if st.button("🛡️ Imbens Sensitivity Contour", key="sug_imbens"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Guido Imbens parametric sensitivity contour boundary test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guido Imbens parametric sensitivity contour boundary test", findings, dataset_name=dataset_name)
-            with sug_col57:
-                if st.button("🎯 Andrews-Pregibon Influence", key="sug_ap"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain David Andrews and Daryl Pregibon data ellipsoid volume influence diagnostic"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Andrews and Daryl Pregibon data ellipsoid volume influence diagnostic", findings, dataset_name=dataset_name)
-
-            sug_col58, sug_col59, sug_col60 = st.columns(3)
-            with sug_col58:
-                if st.button("🔬 Gail-Simon Reversal Test", key="sug_gs"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Mitchell Gail and Richard Simon test for qualitative interactions"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Mitchell Gail and Richard Simon test for qualitative interactions", findings, dataset_name=dataset_name)
-            with sug_col59:
-                if st.button("⚖️ Kallus Minimax Confounding", key="sug_kallus"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Nathan Kallus minimax confounding bias bounds"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Nathan Kallus minimax confounding bias bounds", findings, dataset_name=dataset_name)
-            with sug_col60:
-                if st.button("📐 Rousseeuw-Croux Qn Scale", key="sug_qn"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw and Christophe Croux Qn robust scale estimator"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw and Christophe Croux Qn robust scale estimator", findings, dataset_name=dataset_name)
-
-            sug_col61, sug_col62, sug_col63 = st.columns(3)
-            with sug_col61:
-                if st.button("🔄 Piantadosi-Byar-Green Interaction", key="sug_pbg"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Piantadosi Byar and Green likelihood ratio qualitative interaction test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Piantadosi Byar and Green likelihood ratio qualitative interaction test", findings, dataset_name=dataset_name)
-            with sug_col62:
-                if st.button("🛡️ Rosenbaum-Silber Amplification", key="sug_silber"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum and Jeffrey Silber amplification of sensitivity to hidden bias"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum and Jeffrey Silber amplification of sensitivity to hidden bias", findings, dataset_name=dataset_name)
-            with sug_col63:
-                if st.button("📈 Epps-Pulley Characteristic Normality", key="sug_ep"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Epps and Pulley empirical characteristic function normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Epps and Pulley empirical characteristic function normality test", findings, dataset_name=dataset_name)
-
-            sug_col64, sug_col65, sug_col66 = st.columns(3)
-            with sug_col64:
-                if st.button("🎯 Pan Qualitative Score", key="sug_pan"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Guohua Pan directional qualitative interaction score test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guohua Pan directional qualitative interaction score test", findings, dataset_name=dataset_name)
-            with sug_col65:
-                if st.button("⚖️ Zubizarreta Stable Weights", key="sug_sbw"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Jose Zubizarreta stable balancing weights diagnostic"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jose Zubizarreta stable balancing weights diagnostic", findings, dataset_name=dataset_name)
-            with sug_col66:
-                if st.button("🔬 Baringhaus-Henze-Zirkler Normality", key="sug_bhz"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Baringhaus Henze and Zirkler empirical characteristic function normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Baringhaus Henze and Zirkler empirical characteristic function normality test", findings, dataset_name=dataset_name)
-
-            sug_col67, sug_col68, sug_col69 = st.columns(3)
-            with sug_col67:
-                if st.button("📐 Silvapulle-Sen Inversion", key="sug_silva"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Silvapulle and Sen likelihood ratio inversion test for qualitative interaction"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Silvapulle and Sen likelihood ratio inversion test for qualitative interaction", findings, dataset_name=dataset_name)
-            with sug_col68:
-                if st.button("🛡️ Rosenbaum Design Sensitivity", key="sug_design"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum design sensitivity bound Gamma tilde"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum design sensitivity bound Gamma tilde", findings, dataset_name=dataset_name)
-            with sug_col69:
-                if st.button("🔬 Vasicek Entropy Normality", key="sug_vasicek"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Oldrich Vasicek sample entropy residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Oldrich Vasicek sample entropy residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col70, sug_col71, sug_col72 = st.columns(3)
-            with sug_col70:
-                if st.button("📐 Berger Intersection-Union", key="sug_berger"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Roger Berger intersection-union test for qualitative interaction"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Roger Berger intersection-union test for qualitative interaction", findings, dataset_name=dataset_name)
-            with sug_col71:
-                if st.button("🛡️ Rosenbaum Evidence Factors", key="sug_ef"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum evidence factors sensitivity analysis bound Gamma EF"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum evidence factors sensitivity analysis bound Gamma EF", findings, dataset_name=dataset_name)
-            with sug_col72:
-                if st.button("🔬 Zhang Empirical Likelihood", key="sug_zhang"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Jin Zhang empirical likelihood goodness-of-fit normality test Z_K"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jin Zhang empirical likelihood goodness-of-fit normality test Z_K", findings, dataset_name=dataset_name)
-
-            sug_col73, sug_col74, sug_col75 = st.columns(3)
-            with sug_col73:
-                if st.button("⚖️ DeMets-Simon Interaction", key="sug_demets"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain David DeMets and Richard Simon qualitative interaction score test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain David DeMets and Richard Simon qualitative interaction score test", findings, dataset_name=dataset_name)
-            with sug_col74:
-                if st.button("📊 Bitler-Gelbach-Hoynes", key="sug_bgh"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Bitler Gelbach Hoynes quantile treatment disparity bound"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bitler Gelbach Hoynes quantile treatment disparity bound", findings, dataset_name=dataset_name)
-            with sug_col75:
-                if st.button("🎯 Hoaglin-Welsch Leverage", key="sug_hw"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain David Hoaglin and Roy Welsch hat-matrix leverage ratio diagnostic"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Hoaglin and Roy Welsch hat-matrix leverage ratio diagnostic", findings, dataset_name=dataset_name)
-
-            sug_col76, sug_col77, sug_col78 = st.columns(3)
-            with sug_col76:
-                if st.button("⚖️ Pocock-Hughes Interaction", key="sug_phl"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Stuart Pocock and Michael Hughes qualitative interaction contrast test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stuart Pocock and Michael Hughes qualitative interaction contrast test", findings, dataset_name=dataset_name)
-            with sug_col77:
-                if st.button("⚖️ Hainmueller Entropy Balancing", key="sug_eb"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Jens Hainmueller entropy balancing treatment discrepancy"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jens Hainmueller entropy balancing treatment discrepancy", findings, dataset_name=dataset_name)
-            with sug_col78:
-                if st.button("🎯 Yohai MM-Estimator", key="sug_yohai"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Victor Yohai high-breakdown MM-estimator robust slope discrepancy"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Victor Yohai high-breakdown MM-estimator robust slope discrepancy", findings, dataset_name=dataset_name)
-
-            sug_col79, sug_col80, sug_col81 = st.columns(3)
-            with sug_col79:
-                if st.button("📐 Crainiceanu-Ruppert RLRT", key="sug_cr"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Ciprian Crainiceanu and David Ruppert restricted likelihood ratio test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ciprian Crainiceanu and David Ruppert restricted likelihood ratio test", findings, dataset_name=dataset_name)
-            with sug_col80:
-                if st.button("🛡️ Rosenbaum Cross-Match", key="sug_cm"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum cross-match sensitivity analysis"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum cross-match sensitivity analysis", findings, dataset_name=dataset_name)
-            with sug_col81:
-                if st.button("🔬 Spiegelhalter Normality", key="sug_sp"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain David Spiegelhalter omnibus residual normality test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Spiegelhalter omnibus residual normality test", findings, dataset_name=dataset_name)
-
-            sug_col82, sug_col83, sug_col84 = st.columns(3)
-            with sug_col82:
-                if st.button("📐 Verbeke-Molenberghs Score", key="sug_vm"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Geert Verbeke and Geert Molenberghs score test for random effect variance"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Geert Verbeke and Geert Molenberghs score test for random effect variance", findings, dataset_name=dataset_name)
-            with sug_col83:
-                if st.button("🛡️ Rosenbaum Huber Sensitivity", key="sug_rh"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum dynamic Huber-type M-statistic sensitivity bounds"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum dynamic Huber-type M-statistic sensitivity bounds", findings, dataset_name=dataset_name)
-            with sug_col84:
-                if st.button("🌊 Andrews Sine Wave Estimator", key="sug_and"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain David Andrews sine wave redescending M-estimator"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Andrews sine wave redescending M-estimator", findings, dataset_name=dataset_name)
-
-            sug_col85, sug_col86, sug_col87 = st.columns(3)
-            with sug_col85:
-                if st.button("📈 Hirotsu Cumulative Chi", key="sug_hir"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Chihiro Hirotsu cumulative chi-squared statistic for ordered alternatives"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Chihiro Hirotsu cumulative chi-squared statistic for ordered alternatives", findings, dataset_name=dataset_name)
-            with sug_col86:
-                if st.button("🛡️ Rosenbaum Adaptive Rank", key="sug_adap"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum adaptive rank U-statistic sensitivity bounds"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum adaptive rank U-statistic sensitivity bounds", findings, dataset_name=dataset_name)
-            with sug_col87:
-                if st.button("🎯 Beaton-Tukey Bisquare", key="sug_bis"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Albert Beaton and John Tukey bisquare biweight redescending M-estimator"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Albert Beaton and John Tukey bisquare biweight redescending M-estimator", findings, dataset_name=dataset_name)
-
-            sug_col88, sug_col89, sug_col90 = st.columns(3)
-            with sug_col88:
-                if st.button("📐 Pettitt Anderson-Darling", key="sug_pettitt_ad"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test", findings, dataset_name=dataset_name)
-            with sug_col89:
-                if st.button("🛡️ Rosenbaum Caliper Sensitivity", key="sug_cal"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum adaptive caliper-matched design sensitivity bound"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum adaptive caliper-matched design sensitivity bound", findings, dataset_name=dataset_name)
-            with sug_col90:
-                if st.button("🎯 Koenker-Bassett LAD", key="sug_lad"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator", findings, dataset_name=dataset_name)
-
-            sug_col91, sug_col92, sug_col93 = st.columns(3)
-            with sug_col91:
-                if st.button("📊 Böhning Profile Likelihood", key="sug_boh"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Bohning profile likelihood score test for unobserved strata heterogeneity"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bohning profile likelihood score test for unobserved strata heterogeneity", findings, dataset_name=dataset_name)
-            with sug_col92:
-                if st.button("🛡️ Rosenbaum Trimmed Match", key="sug_ttm"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound", findings, dataset_name=dataset_name)
-            with sug_col93:
-                if st.button("📐 Rousseeuw S-Estimator", key="sug_rs"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw S-estimator robust regression slope discrepancy"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw S-estimator robust regression slope discrepancy", findings, dataset_name=dataset_name)
-
-            sug_col94, sug_col95, sug_col96 = st.columns(3)
-            with sug_col94:
-                if st.button("📊 Scholz-Stephens AD", key="sug_ss"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test", findings, dataset_name=dataset_name)
-            with sug_col95:
-                if st.button("🛡️ Hodges-Lehmann Sensitivity", key="sug_hl"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound", findings, dataset_name=dataset_name)
-            with sug_col96:
-                if st.button("📐 Rousseeuw LMS Estimator", key="sug_lms"):
-                    narrator = LLMNarrator(provider=llm_provider)
-                    st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator"
-                    st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator", findings, dataset_name=dataset_name)
+            st.markdown("**Quick Questions:**")
+            q_c1, q_c2, q_c3, q_c4 = st.columns(4)
+            with q_c1:
+                if st.button("📊 Overall Risk", key="quick_risk"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "What is the overall risk score?"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("What is the overall risk score?", findings, dataset_name=dataset_name)
+            with q_c2:
+                if st.button("💡 What To Do Next", key="quick_next"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "What do you recommend as our next step?"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("What do you recommend as our next step?", findings, dataset_name=dataset_name)
+            with q_c3:
+                if st.button("⚠️ What Is Misleading?", key="quick_mislead"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Which results are misleading or wrong?"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Which results are misleading or wrong?", findings, dataset_name=dataset_name)
+            with q_c4:
+                if st.button("✅ What Can We Trust?", key="quick_trust"):
+                    narrator = LLMNarrator(provider=llm_provider)
+                    st.session_state["last_copilot_q"] = "Which results are reliable and can we trust?"
+                    st.session_state["last_copilot_a"] = narrator.answer_query("Which results are reliable and can we trust?", findings, dataset_name=dataset_name)
 
             with st.form(key="copilot_form", clear_on_submit=False):
                 user_q = st.text_input(
@@ -1895,6 +1373,552 @@ with col_right:
             if "last_copilot_a" in st.session_state:
                 st.markdown(f"**Q:** *{st.session_state.get('last_copilot_q', '')}*")
                 st.info(f"**Copilot:** {st.session_state['last_copilot_a']}")
+
+            with st.expander("🔬 Advanced Statistical Test Explanations", expanded=False):
+                sug_col1, sug_col2, sug_col3 = st.columns(3)
+                with sug_col1:
+                    if st.button("📊 Altonji-Elder-Taber Ratio", key="sug_aet"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Altonji-Elder-Taber Ratio"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Altonji-Elder-Taber Ratio", findings, dataset_name=dataset_name)
+                with sug_col2:
+                    if st.button("⚡ Chow Structural Break", key="sug_chow"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Check Chow Structural Break"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Check Chow Structural Break", findings, dataset_name=dataset_name)
+                with sug_col3:
+                    if st.button("🎯 Galbraith Outlier Strata", key="sug_galb"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Detect Galbraith Outlier Strata"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Detect Galbraith Outlier Strata", findings, dataset_name=dataset_name)
+
+                sug_col4, sug_col5, sug_col6 = st.columns(3)
+                with sug_col4:
+                    if st.button("🔬 Gelman-Carlin Type S/M", key="sug_gelman"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Gelman-Carlin Type S and Type M design analysis"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Gelman-Carlin Type S and Type M design analysis", findings, dataset_name=dataset_name)
+                with sug_col5:
+                    if st.button("📐 Imbens-Manski Bounds CI", key="sug_im"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Imbens-Manski partial identification confidence intervals"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Imbens-Manski partial identification confidence intervals", findings, dataset_name=dataset_name)
+                with sug_col6:
+                    if st.button("📈 Mallows' Cp Criterion", key="sug_cp"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Mallows Cp model misspecification criterion"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Mallows Cp model misspecification criterion", findings, dataset_name=dataset_name)
+
+                sug_col7, sug_col8, sug_col9 = st.columns(3)
+                with sug_col7:
+                    if st.button("📐 Freeman-Tukey Arcsine", key="sug_ft"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Freeman-Tukey double-arcsine homogeneity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Freeman-Tukey double-arcsine homogeneity test", findings, dataset_name=dataset_name)
+                with sug_col8:
+                    if st.button("🔍 Davidson-MacKinnon J-Test", key="sug_jtest"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Davidson-MacKinnon J-test for non-nested models"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Davidson-MacKinnon J-test for non-nested models", findings, dataset_name=dataset_name)
+                with sug_col9:
+                    if st.button("📈 Andrews Sup-Wald Break", key="sug_andrews"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Donald Andrews Supremum Wald test for unknown structural breaks"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Donald Andrews Supremum Wald test for unknown structural breaks", findings, dataset_name=dataset_name)
+
+                sug_col10, sug_col11, sug_col12 = st.columns(3)
+                with sug_col10:
+                    if st.button("🧮 Peto Odds & Heterogeneity", key="sug_peto"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peto odds ratio and heterogeneity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peto odds ratio and heterogeneity test", findings, dataset_name=dataset_name)
+                with sug_col11:
+                    if st.button("⚖️ Durbin-Wu-Hausman Test", key="sug_dwh"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Durbin-Wu-Hausman specification test for endogeneity"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Durbin-Wu-Hausman specification test for endogeneity", findings, dataset_name=dataset_name)
+                with sug_col12:
+                    if st.button("🌊 Brown-Durbin-Evans CUSUM", key="sug_cusum"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Brown-Durbin-Evans CUSUM test for recursive parameter stability"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Brown-Durbin-Evans CUSUM test for recursive parameter stability", findings, dataset_name=dataset_name)
+
+                sug_col13, sug_col14, sug_col15 = st.columns(3)
+                with sug_col13:
+                    if st.button("📐 Harbord Score Asymmetry", key="sug_harbord"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Harbord modified score test for funnel plot asymmetry"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Harbord modified score test for funnel plot asymmetry", findings, dataset_name=dataset_name)
+                with sug_col14:
+                    if st.button("🔍 BKW Condition Index", key="sug_bkw"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Belsley-Kuh-Welsch (BKW) collinearity condition index"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Belsley-Kuh-Welsch (BKW) collinearity condition index", findings, dataset_name=dataset_name)
+                with sug_col15:
+                    if st.button("📈 Huber Robust M-Slope", key="sug_huber"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Huber M-estimator robust regression discrepancy"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Huber M-estimator robust regression discrepancy", findings, dataset_name=dataset_name)
+
+                sug_col16, sug_col17, sug_col18 = st.columns(3)
+                with sug_col16:
+                    if st.button("📊 Peters Asymmetry Test", key="sug_peters"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peters regression test for funnel plot asymmetry in binary data"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peters regression test for funnel plot asymmetry in binary data", findings, dataset_name=dataset_name)
+                with sug_col17:
+                    if st.button("📈 Hansen Threshold Regime", key="sug_hansen"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Bruce Hansen structural threshold non-linearity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bruce Hansen structural threshold non-linearity test", findings, dataset_name=dataset_name)
+                with sug_col18:
+                    if st.button("🛡️ Least Trimmed Squares (LTS)", key="sug_lts"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Least Trimmed Squares (LTS) high-breakdown robust slope"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Least Trimmed Squares (LTS) high-breakdown robust slope", findings, dataset_name=dataset_name)
+
+                sug_col19, sug_col20, sug_col21 = st.columns(3)
+                with sug_col19:
+                    if st.button("📐 Rücker Arcsine Asymmetry", key="sug_rucker"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Rücker arcsine test for funnel plot asymmetry in binary data"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Rücker arcsine test for funnel plot asymmetry in binary data", findings, dataset_name=dataset_name)
+                with sug_col20:
+                    if st.button("🔍 Hosmer-Lemeshow Calibration", key="sug_hosmer"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Hosmer-Lemeshow propensity model calibration test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Hosmer-Lemeshow propensity model calibration test", findings, dataset_name=dataset_name)
+                with sug_col21:
+                    if st.button("📈 Siegel Repeated Medians", key="sug_siegel"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Siegel Repeated Medians high-breakdown robust slope"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Siegel Repeated Medians high-breakdown robust slope", findings, dataset_name=dataset_name)
+
+                sug_col22, sug_col23, sug_col24 = st.columns(3)
+                with sug_col22:
+                    if st.button("📊 Macaskill Asymmetry Test", key="sug_macaskill"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peter Macaskill sample-size weighted regression funnel test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Macaskill sample-size weighted regression funnel test", findings, dataset_name=dataset_name)
+                with sug_col23:
+                    if st.button("🔬 AIPW Doubly Robust Effect", key="sug_aipw"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Robins-Rotnitzky-Zhao and Imbens AIPW doubly robust treatment effect"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Robins-Rotnitzky-Zhao and Imbens AIPW doubly robust treatment effect", findings, dataset_name=dataset_name)
+                with sug_col24:
+                    if st.button("📉 Leamer Extreme Bounds", key="sug_leamer"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Edward Leamer Extreme Bounds Analysis (EBA)"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Edward Leamer Extreme Bounds Analysis (EBA)", findings, dataset_name=dataset_name)
+
+                sug_col25, sug_col26, sug_col27 = st.columns(3)
+                with sug_col25:
+                    if st.button("📊 Deeks DOR Funnel Test", key="sug_deeks"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Jon Deeks diagnostic odds ratio asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jon Deeks diagnostic odds ratio asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col26:
+                    if st.button("🤖 Double Machine Learning (DML)", key="sug_dml"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Chernozhukov Double Machine Learning (DML) causal effect"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Chernozhukov Double Machine Learning (DML) causal effect", findings, dataset_name=dataset_name)
+                with sug_col27:
+                    if st.button("📐 Goldfeld-Quandt Heteroskedasticity", key="sug_gq"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Stephen Goldfeld and Richard Quandt split-regime heteroskedasticity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stephen Goldfeld and Richard Quandt split-regime heteroskedasticity test", findings, dataset_name=dataset_name)
+
+                sug_col28, sug_col29, sug_col30 = st.columns(3)
+                with sug_col28:
+                    if st.button("📊 Thompson-Sharp Funnel Test", key="sug_ts"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Simon Thompson and Stephen Sharp random-effects funnel asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Simon Thompson and Stephen Sharp random-effects funnel asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col29:
+                    if st.button("⚖️ Rubin's Covariate Balance", key="sug_rubin"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Donald Rubin propensity score covariate balance diagnostics"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Donald Rubin propensity score covariate balance diagnostics", findings, dataset_name=dataset_name)
+                with sug_col30:
+                    if st.button("📐 D'Agostino-Pearson Normality", key="sug_dp"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Ralph D'Agostino and E. S. Pearson omnibus normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ralph D'Agostino and E. S. Pearson omnibus normality test", findings, dataset_name=dataset_name)
+
+                sug_col31, sug_col32, sug_col33 = st.columns(3)
+                with sug_col31:
+                    if st.button("📊 Moreno Funnel Test", key="sug_moreno"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Moreno variance-weighted funnel plot asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Moreno variance-weighted funnel plot asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col32:
+                    if st.button("⚖️ Rosenbaum-Rubin SMD Balance", key="sug_smd"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Rosenbaum and Rubin standardized mean difference and Mahalanobis balance"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Rosenbaum and Rubin standardized mean difference and Mahalanobis balance", findings, dataset_name=dataset_name)
+                with sug_col33:
+                    if st.button("📐 Anderson-Darling Normality", key="sug_ad"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Anderson-Darling empirical distribution function residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Anderson-Darling empirical distribution function residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col34, sug_col35, sug_col36 = st.columns(3)
+                with sug_col34:
+                    if st.button("📊 Sterne-Egger Funnel Test", key="sug_sterne"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Sterne and Egger standard error funnel plot asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Sterne and Egger standard error funnel plot asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col35:
+                    if st.button("⚖️ Austin Variance Ratio Balance", key="sug_austin"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peter Austin covariate variance ratio balance metric"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Austin covariate variance ratio balance metric", findings, dataset_name=dataset_name)
+                with sug_col36:
+                    if st.button("📐 Lilliefors Composite Normality", key="sug_lill"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Hubert Lilliefors composite normality goodness of fit test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Hubert Lilliefors composite normality goodness of fit test", findings, dataset_name=dataset_name)
+
+                sug_col37, sug_col38, sug_col39 = st.columns(3)
+                with sug_col37:
+                    if st.button("📊 LFK Funnel Asymmetry Index", key="sug_lfk"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Luis Furuya-Kanamori and Suhail Doi LFK index of funnel plot asymmetry"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Luis Furuya-Kanamori and Suhail Doi LFK index of funnel plot asymmetry", findings, dataset_name=dataset_name)
+                with sug_col38:
+                    if st.button("⚖️ Hansen-Bowers Omnibus Balance", key="sug_hb"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Ben Hansen and Jake Bowers omnibus covariate balance test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ben Hansen and Jake Bowers omnibus covariate balance test", findings, dataset_name=dataset_name)
+                with sug_col39:
+                    if st.button("📐 Cramér-von Mises Normality", key="sug_cvm"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Harald Cramér and Richard von Mises empirical distribution function residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Harald Cramér and Richard von Mises empirical distribution function residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col40, sug_col41, sug_col42 = st.columns(3)
+                with sug_col40:
+                    if st.button("📊 PET-PEESE Meta-Regression", key="sug_pet_peese"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Stanley and Doucouliagos PET-PEESE meta-regression falsification test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stanley and Doucouliagos PET-PEESE meta-regression falsification test", findings, dataset_name=dataset_name)
+                with sug_col41:
+                    if st.button("⚖️ Imai-van Dyk GPS Balance", key="sug_gps"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Kosuke Imai and David van Dyk generalized propensity score balance test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Kosuke Imai and David van Dyk generalized propensity score balance test", findings, dataset_name=dataset_name)
+                with sug_col42:
+                    if st.button("📐 Kuiper Invariant Normality", key="sug_kuiper"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Nicolaas Kuiper invariant empirical distribution function residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Nicolaas Kuiper invariant empirical distribution function residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col43, sug_col44, sug_col45 = st.columns(3)
+                with sug_col43:
+                    if st.button("📊 Tang-Liu Funnel Test", key="sug_tang"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Tang and Liu linear regression funnel asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Tang and Liu linear regression funnel asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col44:
+                    if st.button("⚖️ Iacus-King-Porro L1", key="sug_l1"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Stefano Iacus Gary King and Giuseppe Porro L1 multivariate imbalance metric"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stefano Iacus Gary King and Giuseppe Porro L1 multivariate imbalance metric", findings, dataset_name=dataset_name)
+                with sug_col45:
+                    if st.button("📐 Hosking L-Moments", key="sug_hosking"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain J. R. M. Hosking L-moments ratio residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain J. R. M. Hosking L-moments ratio residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col46, sug_col47, sug_col48 = st.columns(3)
+                with sug_col46:
+                    if st.button("📉 Pustejovsky-Rodgers Funnel", key="sug_pust"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Pustejovsky and Rodgers variance-stabilized funnel asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Pustejovsky and Rodgers variance-stabilized funnel asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col47:
+                    if st.button("⚖️ eQQ Covariate Balance", key="sug_eqq"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Ho Imai King Stuart empirical qq quantile balance metric"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ho Imai King Stuart empirical qq quantile balance metric", findings, dataset_name=dataset_name)
+                with sug_col48:
+                    if st.button("📐 Shapiro-Wilk Normality", key="sug_shapiro"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Samuel Shapiro and Martin Wilk omnibus residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Samuel Shapiro and Martin Wilk omnibus residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col49, sug_col50, sug_col51 = st.columns(3)
+                with sug_col49:
+                    if st.button("📉 Schwarzer Arcsine Funnel", key="sug_schw"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Guido Schwarzer arcsine transformed funnel asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guido Schwarzer arcsine transformed funnel asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col50:
+                    if st.button("⚖️ Rosenbaum-Rubin Variance", key="sug_rr"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum and Donald Rubin residual variance ratio balance test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum and Donald Rubin residual variance ratio balance test", findings, dataset_name=dataset_name)
+                with sug_col51:
+                    if st.button("📐 Doornik-Hansen Normality", key="sug_dh"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Doornik and Hansen omnibus residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Doornik and Hansen omnibus residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col52, sug_col53, sug_col54 = st.columns(3)
+                with sug_col52:
+                    if st.button("📊 Ioannidis-Trikalinos TES", key="sug_tes"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain John Ioannidis and Thomas Trikalinos test for excess significance"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain John Ioannidis and Thomas Trikalinos test for excess significance", findings, dataset_name=dataset_name)
+                with sug_col53:
+                    if st.button("🛡️ Frank Causal RIR", key="sug_rir"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Kenneth Frank robustness of inference to replacement"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Kenneth Frank robustness of inference to replacement", findings, dataset_name=dataset_name)
+                with sug_col54:
+                    if st.button("🎯 Daniel Peña Influence", key="sug_pena"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Daniel Peña measure of influence in regression"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Daniel Peña measure of influence in regression", findings, dataset_name=dataset_name)
+
+                sug_col55, sug_col56, sug_col57 = st.columns(3)
+                with sug_col55:
+                    if st.button("📉 Copas Selection Funnel", key="sug_copas"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain John Copas and Frank Shi heuristic selection model funnel asymmetry test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain John Copas and Frank Shi heuristic selection model funnel asymmetry test", findings, dataset_name=dataset_name)
+                with sug_col56:
+                    if st.button("🛡️ Imbens Sensitivity Contour", key="sug_imbens"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Guido Imbens parametric sensitivity contour boundary test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guido Imbens parametric sensitivity contour boundary test", findings, dataset_name=dataset_name)
+                with sug_col57:
+                    if st.button("🎯 Andrews-Pregibon Influence", key="sug_ap"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain David Andrews and Daryl Pregibon data ellipsoid volume influence diagnostic"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Andrews and Daryl Pregibon data ellipsoid volume influence diagnostic", findings, dataset_name=dataset_name)
+
+                sug_col58, sug_col59, sug_col60 = st.columns(3)
+                with sug_col58:
+                    if st.button("🔬 Gail-Simon Reversal Test", key="sug_gs"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Mitchell Gail and Richard Simon test for qualitative interactions"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Mitchell Gail and Richard Simon test for qualitative interactions", findings, dataset_name=dataset_name)
+                with sug_col59:
+                    if st.button("⚖️ Kallus Minimax Confounding", key="sug_kallus"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Nathan Kallus minimax confounding bias bounds"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Nathan Kallus minimax confounding bias bounds", findings, dataset_name=dataset_name)
+                with sug_col60:
+                    if st.button("📐 Rousseeuw-Croux Qn Scale", key="sug_qn"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw and Christophe Croux Qn robust scale estimator"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw and Christophe Croux Qn robust scale estimator", findings, dataset_name=dataset_name)
+
+                sug_col61, sug_col62, sug_col63 = st.columns(3)
+                with sug_col61:
+                    if st.button("🔄 Piantadosi-Byar-Green Interaction", key="sug_pbg"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Piantadosi Byar and Green likelihood ratio qualitative interaction test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Piantadosi Byar and Green likelihood ratio qualitative interaction test", findings, dataset_name=dataset_name)
+                with sug_col62:
+                    if st.button("🛡️ Rosenbaum-Silber Amplification", key="sug_silber"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum and Jeffrey Silber amplification of sensitivity to hidden bias"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum and Jeffrey Silber amplification of sensitivity to hidden bias", findings, dataset_name=dataset_name)
+                with sug_col63:
+                    if st.button("📈 Epps-Pulley Characteristic Normality", key="sug_ep"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Epps and Pulley empirical characteristic function normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Epps and Pulley empirical characteristic function normality test", findings, dataset_name=dataset_name)
+
+                sug_col64, sug_col65, sug_col66 = st.columns(3)
+                with sug_col64:
+                    if st.button("🎯 Pan Qualitative Score", key="sug_pan"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Guohua Pan directional qualitative interaction score test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Guohua Pan directional qualitative interaction score test", findings, dataset_name=dataset_name)
+                with sug_col65:
+                    if st.button("⚖️ Zubizarreta Stable Weights", key="sug_sbw"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Jose Zubizarreta stable balancing weights diagnostic"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jose Zubizarreta stable balancing weights diagnostic", findings, dataset_name=dataset_name)
+                with sug_col66:
+                    if st.button("🔬 Baringhaus-Henze-Zirkler Normality", key="sug_bhz"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Baringhaus Henze and Zirkler empirical characteristic function normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Baringhaus Henze and Zirkler empirical characteristic function normality test", findings, dataset_name=dataset_name)
+
+                sug_col67, sug_col68, sug_col69 = st.columns(3)
+                with sug_col67:
+                    if st.button("📐 Silvapulle-Sen Inversion", key="sug_silva"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Silvapulle and Sen likelihood ratio inversion test for qualitative interaction"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Silvapulle and Sen likelihood ratio inversion test for qualitative interaction", findings, dataset_name=dataset_name)
+                with sug_col68:
+                    if st.button("🛡️ Rosenbaum Design Sensitivity", key="sug_design"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum design sensitivity bound Gamma tilde"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum design sensitivity bound Gamma tilde", findings, dataset_name=dataset_name)
+                with sug_col69:
+                    if st.button("🔬 Vasicek Entropy Normality", key="sug_vasicek"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Oldrich Vasicek sample entropy residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Oldrich Vasicek sample entropy residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col70, sug_col71, sug_col72 = st.columns(3)
+                with sug_col70:
+                    if st.button("📐 Berger Intersection-Union", key="sug_berger"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Roger Berger intersection-union test for qualitative interaction"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Roger Berger intersection-union test for qualitative interaction", findings, dataset_name=dataset_name)
+                with sug_col71:
+                    if st.button("🛡️ Rosenbaum Evidence Factors", key="sug_ef"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum evidence factors sensitivity analysis bound Gamma EF"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum evidence factors sensitivity analysis bound Gamma EF", findings, dataset_name=dataset_name)
+                with sug_col72:
+                    if st.button("🔬 Zhang Empirical Likelihood", key="sug_zhang"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Jin Zhang empirical likelihood goodness-of-fit normality test Z_K"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jin Zhang empirical likelihood goodness-of-fit normality test Z_K", findings, dataset_name=dataset_name)
+
+                sug_col73, sug_col74, sug_col75 = st.columns(3)
+                with sug_col73:
+                    if st.button("⚖️ DeMets-Simon Interaction", key="sug_demets"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain David DeMets and Richard Simon qualitative interaction score test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain David DeMets and Richard Simon qualitative interaction score test", findings, dataset_name=dataset_name)
+                with sug_col74:
+                    if st.button("📊 Bitler-Gelbach-Hoynes", key="sug_bgh"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Bitler Gelbach Hoynes quantile treatment disparity bound"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bitler Gelbach Hoynes quantile treatment disparity bound", findings, dataset_name=dataset_name)
+                with sug_col75:
+                    if st.button("🎯 Hoaglin-Welsch Leverage", key="sug_hw"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain David Hoaglin and Roy Welsch hat-matrix leverage ratio diagnostic"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Hoaglin and Roy Welsch hat-matrix leverage ratio diagnostic", findings, dataset_name=dataset_name)
+
+                sug_col76, sug_col77, sug_col78 = st.columns(3)
+                with sug_col76:
+                    if st.button("⚖️ Pocock-Hughes Interaction", key="sug_phl"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Stuart Pocock and Michael Hughes qualitative interaction contrast test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Stuart Pocock and Michael Hughes qualitative interaction contrast test", findings, dataset_name=dataset_name)
+                with sug_col77:
+                    if st.button("⚖️ Hainmueller Entropy Balancing", key="sug_eb"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Jens Hainmueller entropy balancing treatment discrepancy"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Jens Hainmueller entropy balancing treatment discrepancy", findings, dataset_name=dataset_name)
+                with sug_col78:
+                    if st.button("🎯 Yohai MM-Estimator", key="sug_yohai"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Victor Yohai high-breakdown MM-estimator robust slope discrepancy"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Victor Yohai high-breakdown MM-estimator robust slope discrepancy", findings, dataset_name=dataset_name)
+
+                sug_col79, sug_col80, sug_col81 = st.columns(3)
+                with sug_col79:
+                    if st.button("📐 Crainiceanu-Ruppert RLRT", key="sug_cr"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Ciprian Crainiceanu and David Ruppert restricted likelihood ratio test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Ciprian Crainiceanu and David Ruppert restricted likelihood ratio test", findings, dataset_name=dataset_name)
+                with sug_col80:
+                    if st.button("🛡️ Rosenbaum Cross-Match", key="sug_cm"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum cross-match sensitivity analysis"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum cross-match sensitivity analysis", findings, dataset_name=dataset_name)
+                with sug_col81:
+                    if st.button("🔬 Spiegelhalter Normality", key="sug_sp"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain David Spiegelhalter omnibus residual normality test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Spiegelhalter omnibus residual normality test", findings, dataset_name=dataset_name)
+
+                sug_col82, sug_col83, sug_col84 = st.columns(3)
+                with sug_col82:
+                    if st.button("📐 Verbeke-Molenberghs Score", key="sug_vm"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Geert Verbeke and Geert Molenberghs score test for random effect variance"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Geert Verbeke and Geert Molenberghs score test for random effect variance", findings, dataset_name=dataset_name)
+                with sug_col83:
+                    if st.button("🛡️ Rosenbaum Huber Sensitivity", key="sug_rh"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum dynamic Huber-type M-statistic sensitivity bounds"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum dynamic Huber-type M-statistic sensitivity bounds", findings, dataset_name=dataset_name)
+                with sug_col84:
+                    if st.button("🌊 Andrews Sine Wave Estimator", key="sug_and"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain David Andrews sine wave redescending M-estimator"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain David Andrews sine wave redescending M-estimator", findings, dataset_name=dataset_name)
+
+                sug_col85, sug_col86, sug_col87 = st.columns(3)
+                with sug_col85:
+                    if st.button("📈 Hirotsu Cumulative Chi", key="sug_hir"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Chihiro Hirotsu cumulative chi-squared statistic for ordered alternatives"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Chihiro Hirotsu cumulative chi-squared statistic for ordered alternatives", findings, dataset_name=dataset_name)
+                with sug_col86:
+                    if st.button("🛡️ Rosenbaum Adaptive Rank", key="sug_adap"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum adaptive rank U-statistic sensitivity bounds"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum adaptive rank U-statistic sensitivity bounds", findings, dataset_name=dataset_name)
+                with sug_col87:
+                    if st.button("🎯 Beaton-Tukey Bisquare", key="sug_bis"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Albert Beaton and John Tukey bisquare biweight redescending M-estimator"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Albert Beaton and John Tukey bisquare biweight redescending M-estimator", findings, dataset_name=dataset_name)
+
+                sug_col88, sug_col89, sug_col90 = st.columns(3)
+                with sug_col88:
+                    if st.button("📐 Pettitt Anderson-Darling", key="sug_pettitt_ad"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Pettitt Anderson-Darling multi-sample non-parametric heterogeneity test", findings, dataset_name=dataset_name)
+                with sug_col89:
+                    if st.button("🛡️ Rosenbaum Caliper Sensitivity", key="sug_cal"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum adaptive caliper-matched design sensitivity bound"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum adaptive caliper-matched design sensitivity bound", findings, dataset_name=dataset_name)
+                with sug_col90:
+                    if st.button("🎯 Koenker-Bassett LAD", key="sug_lad"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Roger Koenker and Gilbert Bassett L1 median regression LAD estimator", findings, dataset_name=dataset_name)
+
+                sug_col91, sug_col92, sug_col93 = st.columns(3)
+                with sug_col91:
+                    if st.button("📊 Böhning Profile Likelihood", key="sug_boh"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Bohning profile likelihood score test for unobserved strata heterogeneity"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Bohning profile likelihood score test for unobserved strata heterogeneity", findings, dataset_name=dataset_name)
+                with sug_col92:
+                    if st.button("🛡️ Rosenbaum Trimmed Match", key="sug_ttm"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum two-tiered trimmed matching design sensitivity bound", findings, dataset_name=dataset_name)
+                with sug_col93:
+                    if st.button("📐 Rousseeuw S-Estimator", key="sug_rs"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw S-estimator robust regression slope discrepancy"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw S-estimator robust regression slope discrepancy", findings, dataset_name=dataset_name)
+
+                sug_col94, sug_col95, sug_col96 = st.columns(3)
+                with sug_col94:
+                    if st.button("📊 Scholz-Stephens AD", key="sug_ss"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Scholz-Stephens K-sample Anderson-Darling heterogeneity test", findings, dataset_name=dataset_name)
+                with sug_col95:
+                    if st.button("🛡️ Hodges-Lehmann Sensitivity", key="sug_hl"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Paul Rosenbaum Hodges-Lehmann point estimate sensitivity bound", findings, dataset_name=dataset_name)
+                with sug_col96:
+                    if st.button("📐 Rousseeuw LMS Estimator", key="sug_lms"):
+                        narrator = LLMNarrator(provider=llm_provider)
+                        st.session_state["last_copilot_q"] = "Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator"
+                        st.session_state["last_copilot_a"] = narrator.answer_query("Explain Peter Rousseeuw Least Median of Squares 50 percent breakdown estimator", findings, dataset_name=dataset_name)
+
 
         with tab_export:
             st.markdown("#### 📥 Download Audit Artifacts")

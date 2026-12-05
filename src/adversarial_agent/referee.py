@@ -56,9 +56,9 @@ class RefereeAgent:
                 f"The weighted within-group effect is {simpsons.weighted_subgroup_statistic:.4f}."
             )
             takeaway = (
-                f"DO NOT act on the aggregate correlation between '{claim.source_variable}' and '{claim.target_variable}'. "
-                f"The relationship is an artifact of composition differences across '{simpsons.confounder_column}'. "
-                f"Interventions should be tailored within individual '{simpsons.confounder_column}' segments."
+                f"Don't rely on the overall trend between '{claim.source_variable}' and '{claim.target_variable}' — "
+                f"it actually reverses once you look inside '{simpsons.confounder_column}' groups. "
+                f"Make decisions for each '{simpsons.confounder_column}' group separately."
             )
             rationale = {
                 "category_name": "Simpson's Paradox (Directional Inversion)",
@@ -235,7 +235,10 @@ class RefereeAgent:
                 f"but this relationship collapses by {confounder.attenuation_percentage:.1f}% "
                 f"(down to partial r = {confounder.partial_correlation:.4f}) when controlling for '{confounder.top_confounder}'."
             )
-            takeaway = f"The correlation is confounded by '{confounder.top_confounder}'. Address '{confounder.top_confounder}' directly."
+            takeaway = (
+                f"'{claim.source_variable}' isn't the real cause here — '{confounder.top_confounder}' is driving the pattern. "
+                f"Focus on '{confounder.top_confounder}' instead."
+            )
             rationale = {
                 "category_name": "Confounded / Spurious Association",
                 "why_assigned": (
@@ -412,7 +415,10 @@ class RefereeAgent:
                 f"The 95% confidence interval spans across zero [{stability.ci_95_low:.3f}, {stability.ci_95_high:.3f}] "
                 f"(P(sign invariance) = {stability.sign_invariance_prob:.1%})."
             )
-            takeaway = "Treat this finding with skepticism; it is highly sensitive to sample noise."
+            takeaway = (
+                f"Be careful with this result — the link between '{claim.source_variable}' and '{claim.target_variable}' "
+                f"is shaky and could just be random noise or a few unusual data points."
+            )
             rationale = {
                 "category_name": "Statistically Unstable (High Variance / Outlier Sensitive)",
                 "why_assigned": (
@@ -589,7 +595,10 @@ class RefereeAgent:
                 f"TARGET LEAKAGE: '{claim.source_variable}' is near-deterministically correlated with '{claim.target_variable}' "
                 f"({claim.statistic_value:.4f}), indicating identity overlap or data leakage."
             )
-            takeaway = "Exclude this variable from production predictive pipelines."
+            takeaway = (
+                f"Remove '{claim.source_variable}' from your model — it's basically a copy or giveaway of "
+                f"'{claim.target_variable}', which creates fake accuracy."
+            )
             rationale = {
                 "category_name": "Target Leakage / Data Identity Tautology",
                 "why_assigned": (
@@ -614,8 +623,8 @@ class RefereeAgent:
                 f"and bootstrap resampling confirmed statistical stability."
             )
             takeaway = (
-                f"High-confidence finding. The association between '{claim.source_variable}' and '{claim.target_variable}' "
-                f"is statistically sound across subpopulations and robust to covariate adjustment."
+                f"You can trust this result: '{claim.source_variable}' has a real, consistent link to "
+                f"'{claim.target_variable}' across all groups."
             )
             rationale = {
                 "category_name": "Robust & Statistically Verified Signal",
