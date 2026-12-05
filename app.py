@@ -17,6 +17,13 @@ if str(src_dir) not in sys.path:
 from adversarial_agent.core import run_adversarial_pipeline, load_dataset
 from adversarial_agent.llm_narrator import LLMNarrator, calculate_risk_score
 
+
+class _SafeDict(dict):
+    """Dict whose .get(k, default) falls back to default even when stored value is None."""
+    def get(self, key, default=None):
+        val = super().get(key, default)
+        return default if val is None else val
+
 st.set_page_config(
     page_title="Adversarial Data Analysis Agent",
     page_icon="⚔️",
@@ -391,7 +398,7 @@ with col_right:
                         else:
                             st.success(f"**Audit Status:** {audit['falsification_reason']}")
                             
-                        simpsons = audit.get("simpsons_audit", {})
+                        simpsons = _SafeDict(audit.get("simpsons_audit") or {})
                         if simpsons.get("confounder_column") and simpsons.get("breakdowns"):
                             inline_rows = [{"Group": "Global", "Stat": float(simpsons["global_statistic"]), "State": "Global"}]
                             for b in simpsons["breakdowns"]:
@@ -1875,10 +1882,10 @@ with col_right:
 
             summary_rows = []
             for f in findings:
-                cl = f.get("claim", {})
-                stab = f.get("audit", {}).get("stability_audit", {})
-                conf = f.get("audit", {}).get("confounder_audit", {})
-                simp = f.get("audit", {}).get("simpsons_audit", {})
+                cl = _SafeDict(f.get("claim") or {})
+                stab = _SafeDict(f.get("audit", {}).get("stability_audit") or {})
+                conf = _SafeDict(f.get("audit", {}).get("confounder_audit") or {})
+                simp = _SafeDict(f.get("audit", {}).get("simpsons_audit") or {})
                 summary_rows.append({
                     "Variable": cl.get("source_variable", ""),
                     "Target": cl.get("target_variable", ""),
