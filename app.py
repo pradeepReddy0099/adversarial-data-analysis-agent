@@ -403,6 +403,16 @@ with col_right:
                 audit = f["audit"]
                 
                 with st.expander(f"{badge}: {claim['source_variable']} vs {claim['target_variable']}", expanded=("SIMPSON" in badge)):
+                    accent_hex = "#22c55e" if "ROBUST" in badge else ("#f59e0b" if "SIMPSON" in badge else "#c8303a")
+                    st.markdown(
+                        f"""
+                        <div style="background-color:#16161a; border:1px solid #222325; border-left:4px solid {accent_hex}; padding:12px 16px; margin-bottom:14px;">
+                            <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:#d6d6d5; margin-bottom:4px;">💡 Actionable Takeaway</div>
+                            <div style="font-size:1rem; color:#faf8f9; font-weight:500;">{f['actionable_takeaway']}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
                     deb_col1, deb_col2 = st.columns(2)
                     
                     with deb_col1:
@@ -1155,8 +1165,6 @@ with col_right:
                                 st.markdown("**Key Mathematical Evidence:**")
                                 for ev in rationale["key_evidence"]:
                                     st.markdown(f"- `{ev}`")
-                    
-                    st.markdown(f"**💡 Actionable Takeaway:** *{f['actionable_takeaway']}*")
 
         with tab_viz:
             paradoxical_findings = [f for f in findings if f["audit"].get("simpsons_audit", {}).get("breakdowns")]
